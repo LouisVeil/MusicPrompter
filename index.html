@@ -184,8 +184,11 @@
         </div>
       </div>
 
+
+      <button class="btn" id="live-jam-top-btn" onclick="handleLiveJamTopClick()" title="Start or Show/Hide Live Video Call">📹 Live Jam</button>
       <button class="btn" style="margin-left: auto;" onclick="adjustTextSize(1)">A+</button>
       <button class="btn" onclick="adjustTextSize(-1)">A-</button>
+
       <!-- Fixed Reading Cursor (Your Eye Target) -->
       <div id="reading-cursor-line" style="top: 32%;">
         <span class="reading-cursor-badge">▶ READ</span>
@@ -200,7 +203,27 @@
         </div>
       </div>
     </div>
+
+    <!-- Floating Draggable & Resizable Video Call Window -->
+    <div id="video-floating-box" style="display: none;">
+      <div id="video-floating-header">
+        <span id="video-floating-title">📹 Live Jam</span>
+        <div class="video-win-actions">
+          <button class="video-win-btn" onclick="copyVideoInviteLink()" title="Copy Guest Invite Link">📋 Invite</button>
+          <button class="video-win-btn" onclick="toggleVideoVisibility(false)" title="Hide Video (Keep Audio Live)">👁️ Hide</button>
+          <button class="video-win-btn" onclick="popOutVideoToDesktop()" title="Pop Out Video Anywhere on Desktop">↗ Pop Out</button>
+          <button class="video-win-btn danger" onclick="endVideoCall()" title="End Call">✕</button>
+        </div>
+      </div>
+      <div id="video-frame-container"></div>
+    </div>
+
+    <!-- Floating Corner Pill (Shown when video is hidden during an active call) -->
+    <button id="video-restore-pill" onclick="toggleVideoVisibility(true)" style="display: none;" title="Show Live Video">
+      🟢 Show Video
+    </button>
   </div>
+
   <!-- Settings Popup Modal -->
   <div class="modal-overlay" id="settings-modal" onclick="closeModalOnBackdrop(event, 'settings-modal')">
     <div class="modal-box">
@@ -367,6 +390,84 @@
     </div>
   </div>
 
+  <!-- Live Jam Video Setup Modal (Create vs. Join) -->
+  <div class="modal-overlay" id="video-setup-modal" onclick="closeModalOnBackdrop(event, 'video-setup-modal')">
+    <div class="modal-box" style="max-width: 440px;">
+      <div class="modal-header">
+        <span class="modal-title">📹 Live Jam Video Session</span>
+        <button class="modal-close" onclick="closeModal('video-setup-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Mode Switcher Tabs -->
+        <div style="display: flex; gap: 6px; margin-bottom: 14px; background: #121212; padding: 4px; border-radius: 6px; border: 1px solid #333;">
+          <button type="button" id="jam-mode-create-btn" class="btn play" style="flex: 1; padding: 7px; font-size: 13px;" onclick="switchJamSetupMode('create')">➕ Create Session</button>
+          <button type="button" id="jam-mode-join-btn" class="btn" style="flex: 1; padding: 7px; font-size: 13px; background: transparent; border: none;" onclick="switchJamSetupMode('join')">🔗 Join Session</button>
+        </div>
+
+        <!-- PANEL A: CREATE NEW SESSION -->
+        <div id="jam-panel-create">
+          <div style="margin-bottom: 12px;">
+            <label style="display: block; font-size: 12px; color: #aaa; margin-bottom: 4px;">1. Choose Platform</label>
+            <select id="video-platform-select" class="setting-select" style="width: 100%; padding: 8px;" onchange="updateVideoInvitePreview()">
+              <option value="vdoninja" selected>VDO.Ninja (Low-Latency Stereo Music Audio)</option>
+              <option value="jitsi">Jitsi Meet (Standard Meeting Room UI)</option>
+            </select>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label style="display: block; font-size: 12px; color: #aaa; margin-bottom: 4px;">2. Room Name (Auto-generated or custom)</label>
+            <div style="display: flex; gap: 6px;">
+              <input type="text" id="video-room-input" oninput="updateVideoInvitePreview()" style="flex: 1; background: #121212; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 8px; font-size: 13px;">
+              <button type="button" class="btn" style="padding: 6px 10px; font-size: 12px;" onclick="regenerateVideoRoom()" title="Generate New Room">🎲</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 16px;">
+            <label style="display: block; font-size: 12px; color: #aaa; margin-bottom: 4px;">3. Guest Invite Link (Opens Prompter + Video)</label>
+            <div style="display: flex; gap: 6px;">
+              <input type="text" id="video-invite-preview" readonly style="flex: 1; background: #181818; color: #4fc3f7; border: 1px solid #333; border-radius: 4px; padding: 7px; font-size: 11px;">
+              <button type="button" class="btn" style="padding: 6px 10px; font-size: 12px;" onclick="copyVideoInviteLink()">📋 Copy</button>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn" style="background: #333; font-size: 13px;" onclick="closeModal('video-setup-modal')">Cancel</button>
+            <button type="button" class="btn play" style="font-size: 13px;" onclick="createAndStartVideoCall()">▶ Start & Copy Invite</button>
+          </div>
+        </div>
+
+        <!-- PANEL B: JOIN EXISTING SESSION -->
+        <div id="jam-panel-join" style="display: none;">
+          <div style="margin-bottom: 12px;">
+            <label style="display: block; font-size: 12px; color: #aaa; margin-bottom: 4px;">Paste Invite Link (Auto-fills Platform & Room)</label>
+            <input type="text" id="video-join-link-input" oninput="parsePastedJamInviteLink()" placeholder="Paste https://.../?jamPlatform=...&jamRoom=..." style="width: 100%; box-sizing: border-box; background: #121212; color: #4fc3f7; border: 1px solid #444; border-radius: 4px; padding: 8px; font-size: 12px;">
+          </div>
+
+          <div style="text-align: center; font-size: 11px; color: #777; margin: 8px 0;">— OR ENTER ROOM DETAILS MANUALLY —</div>
+
+          <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+            <div style="flex: 1;">
+              <label style="display: block; font-size: 11px; color: #aaa; margin-bottom: 4px;">Platform</label>
+              <select id="video-join-platform-select" class="setting-select" style="width: 100%; padding: 8px;">
+                <option value="vdoninja" selected>VDO.Ninja</option>
+                <option value="jitsi">Jitsi Meet</option>
+              </select>
+            </div>
+            <div style="flex: 1.4;">
+              <label style="display: block; font-size: 11px; color: #aaa; margin-bottom: 4px;">Room Code</label>
+              <input type="text" id="video-join-room-input" placeholder="e.g. PrompterJam-4821" style="width: 100%; box-sizing: border-box; background: #121212; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 8px; font-size: 13px;">
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn" style="background: #333; font-size: 13px;" onclick="closeModal('video-setup-modal')">Cancel</button>
+            <button type="button" class="btn play" style="font-size: 13px;" onclick="joinExistingVideoCall()">🔗 Join Session</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="js/state.js"></script>
   <script src="js/chords.js"></script>
   <script src="js/tabs.js"></script>
@@ -376,6 +477,7 @@
   <script src="js/playback.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/pdf.js"></script>
+  <script src="js/video.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
