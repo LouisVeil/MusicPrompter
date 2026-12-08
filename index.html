@@ -142,6 +142,7 @@
       <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" onclick="toggleSidebarView()" title="Hide Song List">◀</button>
       <button class="panel-icon-btn" onclick="openSettingsModal()" title="Display Settings">⚙</button>
       <button class="panel-icon-btn info-icon" onclick="openSongInfoModal()" title="Song Info">i</button>
+      <button class="panel-icon-btn" onclick="openSongChordsModal()" title="Active Song Chords">🎼</button>
       <button class="panel-icon-btn" onclick="openAllChordsModal()" title="All Chords Reference">🎸</button>
       <button class="panel-icon-btn" onclick="openDirectivesHelpModal()" title="Directives & Tab Syntax Guide">?</button>
 
@@ -238,7 +239,7 @@
         </label>
         <label class="setting-row">
           <span>Show Strum/Pick Info</span>
-          <input type="checkbox" id="opt-show-strum-info" checked onchange="applyDisplaySettings()">
+          <input type="checkbox" id="opt-show-strum-info" onchange="applyDisplaySettings()">
         </label>
         <label class="setting-row">
           <span>Show Para Name</span>
@@ -262,7 +263,7 @@
         </label>
         <label class="setting-row">
           <span>Show Chord Diagrams</span>
-          <input type="checkbox" id="opt-show-chord-diagrams" checked onchange="applyDisplaySettings()">
+          <input type="checkbox" id="opt-show-chord-diagrams" onchange="applyDisplaySettings()">
         </label>
         <label class="setting-row">
           <span>Show Reading Cursor</span>
@@ -324,7 +325,7 @@
 
   <!-- All Chords Reference Modal -->
   <div class="modal-overlay" id="all-chords-modal" onclick="closeModalOnBackdrop(event, 'all-chords-modal')">
-    <div class="modal-box" style="max-width: 780px; max-height: 85vh; display: flex; flex-direction: column;">
+    <div class="modal-box" style="max-width: 950px; max-height: 85vh; display: flex; flex-direction: column;">
       <div class="modal-header">
         <span class="modal-title">🎸 Guitar Chord Reference</span>
         <button class="modal-close" onclick="closeModal('all-chords-modal')">✕</button>
@@ -332,6 +333,9 @@
       <div class="modal-body" id="all-chords-modal-body" style="overflow-y: auto;"></div>
     </div>
   </div>
+
+  <!-- Lightweight Floating Single-Chord Popover -->
+  <div id="chord-quick-popover" style="display: none;"></div>
 
   <!-- Directives & Tab Syntax Reference Modal -->
 <div class="modal-overlay" id="directives-help-modal" onclick="closeModalOnBackdrop(event, 'directives-help-modal')">

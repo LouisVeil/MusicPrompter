@@ -1,8 +1,44 @@
 var appElapsedSeconds = 0;
 var lastFrameTimestamp = null;
-var exactPositionTracker = 0;
+var scrollStartTop = 0;
+var currentSongGlobalTempo = null;
+var currentSongStyleTempos = {};
 
-// Smooth accumulative fractional scroll engine + Aligned App Position Cursor
+function getSongLineElements() {
+  var songZone = document.getElementById('stage-song');
+  return songZone ? songZone.querySelectorAll('.line-container') : document.querySelectorAll('#prompter-stage .line-container');
+}
+
+function getReadCursorScreenY() {
+  var viewport = document.getElementById('viewport');
+  var cursorLine = document.getElementById('reading-cursor-line');
+  if (cursorLine && cursorLine.style.display !== 'none') {
+    return cursorLine.getBoundingClientRect().top;
+  }
+  return viewport ? (viewport.getBoundingClientRect().top + viewport.clientHeight * 0.30) : 200;
+}
+
+function snapFirstLineToCursorOnPlay() {
+  var viewport = document.getElementById('viewport');
+  var lines = getSongLineElements();
+  var firstTab = document.querySelector('#stage-song .tab-viewer-box');
+  var firstLine = lines.length > 0 ? lines.item(0) : document.getElementById('stage-song');
+  if (!viewport || (!firstLine && !firstTab)) return;
+
+  var readY = getReadCursorScreenY();
+  var targetY;
+  if (firstTab && (!firstLine || firstTab.getBoundingClientRect().top < firstLine.getBoundingClientRect().top)) {
+    targetY = firstTab.getBoundingClientRect().top + 4;
+  } else {
+    targetY = firstLine.getBoundingClientRect().bottom + 2;
+  }
+
+  var delta = targetY - readY;
+  if (delta > 0) {
+    viewport.scrollTop += delta;
+  }
+}
+
 function toggleScroll() {
   var btn = document.getElementById('play-btn');
   var viewport = document.getElementById('viewport');
@@ -10,7 +46,8 @@ function toggleScroll() {
   var shouldSyncBeat = syncBeatEl ? syncBeatEl.checked : false;
 
   if (isScrolling) {
-    clearInterval(scrollInterval);
+    cancelAnimationFrame(scrollInterval);
+    if (typeof stopActiveTabPlayback === 'function') stopActiveTabPlayback();
     btn.innerText = "▶ Play";
     btn.className = "btn play";
     isScrolling = false;
@@ -19,38 +56,103 @@ function toggleScroll() {
       toggleBeatEngine();
     }
   } else {
+    var isAuto = document.getElementById('auto-speed-toggle') && document.getElementById('auto-speed-toggle').checked;
+
     if (viewport.scrollTop < 10) {
       appElapsedSeconds = 0;
-      alignCursorToFirstLine();
-      if (document.getElementById('auto-speed-toggle') && document.getElementById('auto-speed-toggle').checked) {
+      snapFirstLineToCursorOnPlay();
+      if (isAuto && activeSongName && loadedSongsMap[activeSongName]) {
         var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
         document.getElementById('scroll-speed').value = calculateAutoScrollSpeed(stats);
       }
+    } else {
+      syncCursorToViewport();
     }
 
-    var speedInput = document.getElementById('scroll-speed');
-    exactPositionTracker = viewport.scrollTop;
+    scrollStartTop = viewport.scrollTop;
+    var startElapsed = appElapsedSeconds;
+    var pausedTabSec = 0;
+    var triggeredTabIds = {};
     lastFrameTimestamp = performance.now();
 
     bindLineClickHandlers();
     updateAppCursorPosition();
 
-    scrollInterval = setInterval(function() {
-      var now = performance.now();
+    function animationStep(now) {
+      if (!isScrolling) return;
       var deltaSec = (now - lastFrameTimestamp) / 1000;
       lastFrameTimestamp = now;
       appElapsedSeconds += deltaSec;
 
-      var speed = parseFloat(speedInput.value) || 1;
-      exactPositionTracker += speed;
-      var wholePixelsToMove = Math.floor(exactPositionTracker) - viewport.scrollTop;
-
-      if (wholePixelsToMove >= 1) {
-        viewport.scrollBy(0, wholePixelsToMove);
+      if (typeof activeTabPlayback !== 'undefined' && activeTabPlayback !== null) {
+        pausedTabSec += deltaSec;
+        scrollInterval = requestAnimationFrame(animationStep);
+        return;
       }
 
-      updateAppCursorPosition();
-    }, 16.67);
+      var readY = getReadCursorScreenY();
+      var tabBoxes = document.querySelectorAll('#stage-song .tab-viewer-box');
+      for (var t = 0; t < tabBoxes.length; t++) {
+        var tb = tabBoxes.item(t);
+        if (triggeredTabIds[tb.id]) continue;
+        var tbRect = tb.getBoundingClientRect();
+        if (tbRect.top <= readY + 6 && tbRect.bottom >= readY) {
+          triggeredTabIds[tb.id] = true;
+          if (typeof startTabPlayback === 'function') {
+            var soundChk = document.getElementById(tb.id + '_sound');
+            var globalTabAudio = document.getElementById('opt-tab-audio');
+            var playWithSound = soundChk ? soundChk.checked : (globalTabAudio ? globalTabAudio.checked : false);
+            var finishedTabEl = tb;
+            startTabPlayback(tb.id, playWithSound, function() {
+              var jumpPx = finishedTabEl ? (finishedTabEl.offsetHeight + 8) : 0;
+              viewport.scrollTop += jumpPx;
+              scrollStartTop += jumpPx;
+            });
+          }
+          scrollInterval = requestAnimationFrame(animationStep);
+          return;
+        }
+      }
+
+      var baseSpeed = parseFloat(document.getElementById('scroll-speed').value) || 0.2;
+      var activeSec = appElapsedSeconds - startElapsed - pausedTabSec;
+
+      if (isAuto && activeSongName && loadedSongsMap[activeSongName]) {
+        var curStats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
+        var lineEls = getSongLineElements();
+        var secMilestones = getExactLineSecondMilestones(curStats, lineEls.length);
+        var activeLineIdx = 0;
+        for (var mIdx = 0; mIdx < secMilestones.length; mIdx++) {
+          if (activeSec < secMilestones.at(mIdx)) {
+            activeLineIdx = mIdx;
+            break;
+          }
+          activeLineIdx = mIdx;
+        }
+        var lineBpms = curStats.lineBpmList || [];
+        var activeLineBpm = lineBpms.at(activeLineIdx) || curStats.globalTempo || parseFloat(document.getElementById('metro-bpm').value) || 90;
+        var globalBpm = curStats.globalTempo || parseFloat(document.getElementById('metro-bpm').value) || 90;
+
+        var bpmInput = document.getElementById('metro-bpm');
+        if (bpmInput && Math.round(parseFloat(bpmInput.value)) !== Math.round(activeLineBpm)) {
+          bpmInput.value = Math.round(activeLineBpm);
+          if (typeof updateMetronomeTempo === 'function') updateMetronomeTempo();
+        }
+
+        var tempoRatio = globalBpm > 0 ? (activeLineBpm / globalBpm) : 1.0;
+        viewport.scrollTop += (deltaSec * 60 * baseSpeed * tempoRatio);
+      } else {
+        var targetScrollTop = scrollStartTop + (activeSec * 60 * baseSpeed);
+        if (Math.abs(viewport.scrollTop - targetScrollTop) >= 1) {
+          viewport.scrollTop = targetScrollTop;
+        }
+      }
+
+      updateAppCursorPosition(activeSec);
+      scrollInterval = requestAnimationFrame(animationStep);
+    }
+
+    scrollInterval = requestAnimationFrame(animationStep);
 
     btn.innerText = "❚❚ Pause";
     btn.className = "btn stop";
@@ -60,80 +162,26 @@ function toggleScroll() {
     }
   }
 }
-
-// Snap the fixed Read Line to the vertical center of Line 1 at the start of a song
-function alignCursorToFirstLine() {
-  var viewport = document.getElementById('viewport');
-  var cursorLine = document.getElementById('reading-cursor-line');
-  var firstLine = document.querySelector('#prompter-stage .line-container');
-  if (!viewport || !cursorLine || !firstLine) return;
-
-  var vpRect = viewport.getBoundingClientRect();
-  var lineRect = firstLine.getBoundingClientRect();
-  var lineCenterOffset = (lineRect.top + lineRect.height / 2) - vpRect.top;
-  var pct = Math.max(15, Math.min(65, Math.round((lineCenterOffset / vpRect.height) * 100)));
-
-  cursorLine.style.top = pct + "%";
-
-  var posEl = document.getElementById('opt-cursor-pos');
-  var labelEl = document.getElementById('cursor-pos-label');
-  if (posEl) posEl.value = pct;
-  if (labelEl) labelEl.innerText = pct + "%";
-}
-
-// Calculate exact auto-scroll speed from Line 1 center to Last Line center
-function calculateAutoScrollSpeed(stats) {
-  var bpm = parseFloat(document.getElementById('metro-bpm').value) || 90;
-  if (stats.beats <= 0 || bpm <= 0) return 0.2;
-
-  var totalSeconds = (stats.beats / bpm) * 60;
-  var lineEls = document.querySelectorAll('#prompter-stage .line-container');
-
-  var scrollablePixels = 0;
-  if (lineEls.length >= 2) {
-    var firstRect = lineEls[0].getBoundingClientRect();
-    var lastRect = lineEls[lineEls.length - 1].getBoundingClientRect();
-    scrollablePixels = Math.max(0, (lastRect.top + lastRect.height / 2) - (firstRect.top + firstRect.height / 2));
-  } else {
-    var stage = document.getElementById('prompter-stage');
-    var viewport = document.getElementById('viewport');
-    var stageHeight = stage ? stage.scrollHeight : 0;
-    var visibleBuffer = viewport ? (viewport.clientHeight * 0.45) : 0;
-    scrollablePixels = Math.max(stageHeight - visibleBuffer, stageHeight * 0.5);
-  }
-
-  var pixelsPerFrame = scrollablePixels / (totalSeconds * 60);
-  return Math.max(0.05, Math.round(pixelsPerFrame * 1000) / 1000);
-}
-
-// Build cumulative beat weights for each rendered .line-container so long/short lines advance accurately
-function getLineBeatMilestones(lineEls, totalBeats) {
+function getExactLineSecondMilestones(stats, lineCount) {
   var milestones = [];
-  var rawWeights = [];
-  var weightSum = 0;
-
-  lineEls.forEach(function(el) {
-    // Count chords on this rendered line as a weight proxy (minimum 1 unit so lyric-only lines still advance)
-    var chordSpans = el.querySelectorAll('.chord, .chord-item, .chord-row');
-    var textChords = (el.querySelector('.chord-row') ? el.querySelector('.chord-row').innerText.trim().split(/\s+/).filter(Boolean).length : 0);
-    var weight = Math.max(1, textChords || chordSpans.length || 1);
-    rawWeights.push(weight);
-    weightSum += weight;
-  });
-
+  var lineSecs = stats.lineSecondList || [];
+  var fallbackBpm = stats.globalTempo || parseFloat(document.getElementById('metro-bpm').value) || 90;
+  var fallbackSec = ((stats.beatsPerMeasure || 4) / fallbackBpm) * 60;
   var running = 0;
-  for (var i = 0; i < rawWeights.length; i++) {
-    running += (rawWeights[i] / weightSum) * totalBeats;
+
+  for (var i = 0; i < lineCount; i++) {
+    var s = (i < lineSecs.length) ? lineSecs.at(i) : fallbackSec;
+    running += s;
     milestones.push(running);
   }
   return milestones;
 }
 
-function updateAppCursorPosition() {
+function updateAppCursorPosition(lyricElapsedOverride) {
   var showCursorEl = document.getElementById('opt-show-cursor');
   if (showCursorEl && !showCursorEl.checked) return;
 
-  var lineEls = document.querySelectorAll('#prompter-stage .line-container');
+  var lineEls = getSongLineElements();
   if (!lineEls.length) return;
 
   var targetIndex = 0;
@@ -141,31 +189,24 @@ function updateAppCursorPosition() {
 
   if (isAuto && activeSongName && loadedSongsMap[activeSongName]) {
     var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
-    var bpm = parseFloat(document.getElementById('metro-bpm').value) || 90;
-    var elapsedBeats = (appElapsedSeconds / 60) * bpm;
+    var activeSec = (lyricElapsedOverride !== undefined) ? lyricElapsedOverride : appElapsedSeconds;
 
-    if (stats.beats > 0) {
-      var milestones = getLineBeatMilestones(lineEls, stats.beats);
+    if (stats.lyricBeats > 0) {
+      var milestones = getExactLineSecondMilestones(stats, lineEls.length);
       targetIndex = lineEls.length - 1;
       for (var i = 0; i < milestones.length; i++) {
-        if (elapsedBeats < milestones[i]) {
+        if (activeSec < milestones.at(i)) {
           targetIndex = i;
           break;
         }
       }
     }
   } else {
-    var viewport = document.getElementById('viewport');
-    var cursorLine = document.getElementById('reading-cursor-line');
-    var readY = cursorLine
-      ? cursorLine.getBoundingClientRect().top
-      : viewport.getBoundingClientRect().top + (viewport.clientHeight * 0.32);
-
+    var readY = getReadCursorScreenY();
     var closestDist = Infinity;
     lineEls.forEach(function(el, idx) {
       var rect = el.getBoundingClientRect();
-      var center = rect.top + rect.height / 2;
-      var dist = Math.abs(center - readY);
+      var dist = Math.abs((rect.bottom + 2) - readY);
       if (dist < closestDist) {
         closestDist = dist;
         targetIndex = idx;
@@ -183,7 +224,7 @@ function updateAppCursorPosition() {
 }
 
 function bindLineClickHandlers() {
-  var lineEls = document.querySelectorAll('#prompter-stage .line-container');
+  var lineEls = getSongLineElements();
   lineEls.forEach(function(el, idx) {
     if (el.dataset.cursorBound) return;
     el.dataset.cursorBound = "true";
@@ -194,48 +235,37 @@ function bindLineClickHandlers() {
 }
 
 function jumpCursorToLine(lineIdx) {
-  var lineEls = document.querySelectorAll('#prompter-stage .line-container');
-  if (!lineEls[lineIdx]) return;
+  var lineEls = getSongLineElements();
+  var targetEl = lineEls.item(lineIdx);
+  if (!targetEl) return;
 
   if (activeSongName && loadedSongsMap[activeSongName]) {
     var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
-    var bpm = parseFloat(document.getElementById('metro-bpm').value) || 90;
-    var milestones = getLineBeatMilestones(lineEls, stats.beats);
-    var startBeat = lineIdx === 0 ? 0 : milestones[lineIdx - 1];
-    appElapsedSeconds = (startBeat / bpm) * 60;
+    var milestones = getExactLineSecondMilestones(stats, lineEls.length);
+    appElapsedSeconds = lineIdx === 0 ? 0 : milestones.at(lineIdx - 1);
   }
 
   var viewport = document.getElementById('viewport');
-  var cursorLine = document.getElementById('reading-cursor-line');
-  var readY = cursorLine
-    ? cursorLine.getBoundingClientRect().top
-    : viewport.getBoundingClientRect().top + (viewport.clientHeight * 0.32);
-  var lineRect = lineEls[lineIdx].getBoundingClientRect();
-  var lineCenter = lineRect.top + (lineRect.height / 2);
+  var readY = getReadCursorScreenY();
+  var lineBottomTarget = targetEl.getBoundingClientRect().bottom + 2;
 
-  // Jump immediately and update exactPositionTracker so continuous scrolling never stalls
-  viewport.scrollTop += (lineCenter - readY);
-  exactPositionTracker = viewport.scrollTop;
+  viewport.scrollTop += (lineBottomTarget - readY);
+  scrollStartTop = viewport.scrollTop;
   lastFrameTimestamp = performance.now();
 
-  updateAppCursorPosition();
+  updateAppCursorPosition(appElapsedSeconds);
 }
 
 function syncCursorToViewport() {
-  var viewport = document.getElementById('viewport');
-  var cursorLine = document.getElementById('reading-cursor-line');
-  var lineEls = document.querySelectorAll('#prompter-stage .line-container');
+  var lineEls = getSongLineElements();
   if (!lineEls.length) return;
 
-  var readY = cursorLine
-    ? cursorLine.getBoundingClientRect().top
-    : viewport.getBoundingClientRect().top + (viewport.clientHeight * 0.32);
-
+  var readY = getReadCursorScreenY();
   var closestIdx = 0;
   var closestDist = Infinity;
   lineEls.forEach(function(el, idx) {
     var rect = el.getBoundingClientRect();
-    var dist = Math.abs((rect.top + rect.height / 2) - readY);
+    var dist = Math.abs((rect.bottom + 2) - readY);
     if (dist < closestDist) {
       closestDist = dist;
       closestIdx = idx;
@@ -244,13 +274,15 @@ function syncCursorToViewport() {
 
   if (activeSongName && loadedSongsMap[activeSongName]) {
     var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
-    var bpm = parseFloat(document.getElementById('metro-bpm').value) || 90;
-    var milestones = getLineBeatMilestones(lineEls, stats.beats);
-    var startBeat = closestIdx === 0 ? 0 : milestones[closestIdx - 1];
-    appElapsedSeconds = (startBeat / bpm) * 60;
+    var milestones = getExactLineSecondMilestones(stats, lineEls.length);
+    appElapsedSeconds = closestIdx === 0 ? 0 : milestones.at(closestIdx - 1);
   }
 
-  updateAppCursorPosition();
+  var viewport = document.getElementById('viewport');
+  if (viewport) scrollStartTop = viewport.scrollTop;
+  lastFrameTimestamp = performance.now();
+
+  updateAppCursorPosition(appElapsedSeconds);
 }
 
 function updateReadingCursorSettings() {
@@ -260,7 +292,7 @@ function updateReadingCursorSettings() {
   var cursorLine = document.getElementById('reading-cursor-line');
 
   var isVisible = showEl ? showEl.checked : true;
-  var pct = posEl ? posEl.value : 32;
+  var pct = posEl ? posEl.value : 30;
 
   if (labelEl) labelEl.innerText = pct + "%";
   if (cursorLine) {
@@ -276,8 +308,6 @@ function updateReadingCursorSettings() {
     updateAppCursorPosition();
   }
 }
-
-
 function analyzeSongBeatsAndLines(rawText) {
   var lines = rawText.split(/\r?\n/).map(function(ln) { return ln.trim(); });
 
@@ -286,19 +316,44 @@ function analyzeSongBeatsAndLines(rawText) {
   var numIdx = 0;
   var denIdx = 1;
 
-  // 1. Detect {Beat: num/den} time signature (defaults to 4 beats per measure)
+  // 1. Detect {Beat: num/den} time signature, global {Tempo: n}, and {Tempo: n | Style: Name}
   var beatsPerMeasure = 4;
+  var globalTempo = null;
+  var styleTempos = {};
+
   for (var b = 0; b < lines.length; b++) {
-    if (lines[b].toLowerCase().startsWith("{beat:")) {
-      var beatVal = lines[b].replace(/\{beat:\s*/i, "").replace(/\}/, "").trim();
+    var lowerHdr = lines.at(b).toLowerCase();
+    if (lowerHdr.startsWith("{beat:")) {
+      var beatVal = lines.at(b).replace(/\{beat:\s*/i, "").replace(/\}/, "").trim();
       var slashParts = beatVal.split("/");
-      var topNum = parseFloat(slashParts[numIdx]);
+      var topNum = parseFloat(slashParts.at(numIdx));
       if (!isNaN(topNum) && topNum > 0) {
         beatsPerMeasure = topNum;
       }
-      break;
+    } else if (lowerHdr.startsWith("{tempo:")) {
+      var tempoInner = lines.at(b).substring(7).replace(/\}$/, "").trim();
+      var tParts = tempoInner.split("|");
+      var bpmVal = parseFloat(tParts.at(0).trim());
+      var styleName = "";
+      for (var tp = 1; tp < tParts.length; tp++) {
+        var seg = tParts.at(tp).trim();
+        if (/^style\s*:/i.test(seg)) {
+          styleName = seg.split(":").pop().trim().toLowerCase();
+        }
+      }
+      if (!isNaN(bpmVal) && bpmVal > 0) {
+        if (styleName) {
+          styleTempos[styleName] = bpmVal;
+        } else if (globalTempo === null) {
+          globalTempo = bpmVal;
+        }
+      }
     }
   }
+
+  var fallbackBpm = globalTempo || parseFloat(document.getElementById('metro-bpm').value) || 90;
+  currentSongGlobalTempo = fallbackBpm;
+  currentSongStyleTempos = styleTempos;
 
   // 2. Handle {Merge} lines based on the Display Settings checkbox
   var mergeLinesEl = document.getElementById('opt-merge-lines');
@@ -306,7 +361,7 @@ function analyzeSongBeatsAndLines(rawText) {
   var mergedLines = [];
 
   for (var i = 0; i < lines.length; i++) {
-    var cur = lines[i];
+    var cur = lines.at(i);
     if (cur.toLowerCase().startsWith("{merge}")) {
       var textAfterTag = cur.substring(7).trim();
       if (shouldMergeLines && mergedLines.length > 0) {
@@ -319,50 +374,106 @@ function analyzeSongBeatsAndLines(rawText) {
     mergedLines.push(cur);
   }
 
-  var totalChordBeats = 0;
+  var totalLyricBeats = 0;
+  var totalTabBeats = 0;
   var totalContentLines = 0;
   var lastLineBeats = 0;
+  var lastLineBpm = fallbackBpm;
+  var activeSectionBpm = fallbackBpm;
+  var lineBeatList = [];
+  var lineSecondList = [];
+  var lineBpmList = [];
+  var inTabBlock = false;
+  var currentTabCols = 0;
 
   mergedLines.forEach(function(ln) {
     if (!ln) return;
 
-    // Check for standalone {Repeat: n} directive on its own line
+    var lowerLn = ln.toLowerCase();
+
+    // Non-sticky {Para: Name | Tempo: n | Style: Type} — resets to globalTempo unless overridden
+    if (lowerLn.startsWith("{para:")) {
+      var paraInner = ln.substring(6).replace(/\}$/, "").trim();
+      var pSegments = paraInner.split("|");
+      var resolvedParaBpm = fallbackBpm;
+      for (var ps = 1; ps < pSegments.length; ps++) {
+        var pSub = pSegments.at(ps).trim();
+        if (/^tempo\s*:/i.test(pSub)) {
+          var overrideBpm = parseFloat(pSub.split(":").pop());
+          if (!isNaN(overrideBpm) && overrideBpm > 0) resolvedParaBpm = overrideBpm;
+        } else if (/^style\s*:/i.test(pSub)) {
+          var sKey = pSub.split(":").pop().trim().toLowerCase();
+          if (styleTempos[sKey]) resolvedParaBpm = styleTempos[sKey];
+        }
+      }
+      activeSectionBpm = resolvedParaBpm;
+      return;
+    }
+
+    if (lowerLn.startsWith("{tab:") || lowerLn === "{tab}") {
+      inTabBlock = true;
+      currentTabCols = 0;
+      return;
+    }
+    if (lowerLn === "{endtab}") {
+      inTabBlock = false;
+      var tabBeats = Math.max(beatsPerMeasure, (currentTabCols || 8) * 0.5);
+      totalTabBeats += tabBeats;
+      return;
+    }
+    if (inTabBlock) {
+      if (currentTabCols === 0 && ln.indexOf("|") !== -1) {
+        var stripped = ln.replace(/^[eBGDAE]\s*\|/i, "").replace(/\|/g, "");
+        currentTabCols = stripped.length;
+      }
+      return;
+    }
+    if (lowerLn.startsWith("{tabpick:")) {
+      var pickParts = ln.split("|");
+      var tokens = pickParts.slice(1).join(" ").trim().split(/\s+/).filter(function(t) { return t && t !== "|" && !/^\[[^\]]+\]$/.test(t) && !/^(speed|tempo|style)\s*:/i.test(t); });
+      var pickBeats = Math.max(beatsPerMeasure, (tokens.length || 8) * 0.5);
+      totalTabBeats += pickBeats;
+      return;
+    }
+
     var standaloneRepeatMatch = ln.match(/^\{repeat\s*:\s*(\d+)\s*\}$/i);
     if (standaloneRepeatMatch) {
-      var repCount = parseInt(standaloneRepeatMatch[chordIdx], 10) || 1;
+      var repCount = parseInt(standaloneRepeatMatch.at(chordIdx), 10) || 1;
       if (repCount > 1 && lastLineBeats > 0) {
-        totalChordBeats += lastLineBeats * (repCount - 1);
+        var extraBeats = lastLineBeats * (repCount - 1);
+        totalLyricBeats += extraBeats;
         totalContentLines += (repCount - 1);
+        if (lineBeatList.length > 0) {
+          lineBeatList[lineBeatList.length - 1] += extraBeats;
+          lineSecondList[lineSecondList.length - 1] += (extraBeats / lastLineBpm) * 60;
+        }
       }
       return;
     }
 
-    // Skip all other directive lines
     if (ln.startsWith("{") && ln.endsWith("}")) return;
 
-    // Check for inline {Repeat: n} or legacy [x2] anywhere on a lyric/chord line
     var lineMultiplier = 1;
     var inlineRepeatMatch = ln.match(/\{repeat\s*:\s*(\d+)\s*\}/i) || ln.match(/\[x(\d+)\]/i);
     if (inlineRepeatMatch) {
-      lineMultiplier = parseInt(inlineRepeatMatch[chordIdx], 10) || 1;
+      lineMultiplier = parseInt(inlineRepeatMatch.at(chordIdx), 10) || 1;
     }
 
-    // Scan every [Chord] and optional {n} or {1/2}
     var reg = /\[([^\]]+)\](?:\s*\{([^}:]*)\})?/g;
     var m;
     var lineMeasureUnits = 0;
 
     while ((m = reg.exec(ln)) !== null) {
-      var chordLabel = m[chordIdx].trim();
+      var chordLabel = m.at(chordIdx).trim();
       if (/^x\d+$/i.test(chordLabel)) continue;
 
-      var beatStr = (m[beatIdx] || "").trim();
+      var beatStr = (m.at(beatIdx) || "").trim();
       var measureFactor = 1;
 
       if (beatStr.indexOf("/") !== -1) {
         var parts = beatStr.split("/");
-        var num = parseFloat(parts[numIdx]);
-        var den = parseFloat(parts[denIdx]);
+        var num = parseFloat(parts.at(numIdx));
+        var den = parseFloat(parts.at(denIdx));
         if (!isNaN(num) && !isNaN(den) && den !== 0) {
           measureFactor = num / den;
         }
@@ -376,24 +487,37 @@ function analyzeSongBeatsAndLines(rawText) {
       lineMeasureUnits += measureFactor;
     }
 
-    var singlePassBeats = lineMeasureUnits * beatsPerMeasure;
-    totalChordBeats += singlePassBeats * lineMultiplier;
+    var singlePassBeats = (lineMeasureUnits > 0 ? lineMeasureUnits : 1) * beatsPerMeasure;
+    var totalThisLine = singlePassBeats * lineMultiplier;
+
+    totalLyricBeats += totalThisLine;
     totalContentLines += lineMultiplier;
     lastLineBeats = singlePassBeats;
+    lastLineBpm = activeSectionBpm;
+
+    lineBeatList.push(totalThisLine);
+    lineSecondList.push((totalThisLine / activeSectionBpm) * 60);
+    lineBpmList.push(activeSectionBpm);
   });
 
   var beatsPerLine = totalContentLines > 0
-    ? (totalChordBeats / totalContentLines).toFixed(2)
+    ? (totalLyricBeats / totalContentLines).toFixed(2)
     : "0.00";
 
   return {
-    beats: totalChordBeats,
+    beats: totalLyricBeats + totalTabBeats,
+    lyricBeats: totalLyricBeats,
+    tabBeats: totalTabBeats,
     lines: totalContentLines,
     beatsPerLine: beatsPerLine,
-    beatsPerMeasure: beatsPerMeasure
+    beatsPerMeasure: beatsPerMeasure,
+    globalTempo: fallbackBpm,
+    styleTempos: styleTempos,
+    lineBeatList: lineBeatList,
+    lineSecondList: lineSecondList,
+    lineBpmList: lineBpmList
   };
 }
-
 function getManualSongScrollSpeed(rawText) {
   var foundScrollSpeed = 0.2;
   var firstMatchIdx = 0;
@@ -404,7 +528,7 @@ function getManualSongScrollSpeed(rawText) {
       var rawSpeedVal = ln.replace(/\{scrollspeed:\s*/i, "").replace(/\}/, "").trim();
       var floatMatch = rawSpeedVal.match(/[\d.]+/);
       if (floatMatch) {
-        var extractedSpeed = parseFloat(floatMatch[firstMatchIdx]);
+        var extractedSpeed = parseFloat(floatMatch.at(firstMatchIdx));
         if (!isNaN(extractedSpeed)) foundScrollSpeed = extractedSpeed;
       }
     }
@@ -414,18 +538,33 @@ function getManualSongScrollSpeed(rawText) {
 }
 
 function calculateAutoScrollSpeed(stats) {
-  var bpm = parseFloat(document.getElementById('metro-bpm').value) || 90;
-  if (stats.beats <= 0 || bpm <= 0) return 0.2;
+  var bpm = stats.globalTempo || parseFloat(document.getElementById('metro-bpm').value) || 90;
+  var lyricBeats = (stats.lyricBeats !== undefined && stats.lyricBeats > 0) ? stats.lyricBeats : stats.beats;
+  if (lyricBeats <= 0 || bpm <= 0) return 0.2;
 
-  var totalSeconds = (stats.beats / bpm) * 60;
-  var stage = document.getElementById('prompter-stage');
-  var viewport = document.getElementById('viewport');
-  var stageHeight = stage ? stage.scrollHeight : 0;
-  var visibleBuffer = viewport ? (viewport.clientHeight * 0.45) : 0;
-  var scrollablePixels = Math.max(stageHeight - visibleBuffer, stageHeight * 0.5);
+  var totalSeconds = (lyricBeats / bpm) * 60;
+  var lineEls = getSongLineElements();
+
+  var scrollablePixels = 0;
+  if (lineEls.length >= 2) {
+    var firstRect = lineEls.item(0).getBoundingClientRect();
+    var lastRect = lineEls.item(lineEls.length - 1).getBoundingClientRect();
+    scrollablePixels = Math.max(0, (lastRect.bottom + 2) - (firstRect.bottom + 2));
+
+    var songTabs = document.querySelectorAll('#stage-song .tab-viewer-box');
+    songTabs.forEach(function(tb) {
+      var tbR = tb.getBoundingClientRect();
+      if (tbR.top >= firstRect.top && tbR.bottom <= lastRect.bottom) {
+        scrollablePixels = Math.max(0, scrollablePixels - tbR.height);
+      }
+    });
+  } else {
+    var songZone = document.getElementById('stage-song');
+    scrollablePixels = songZone ? songZone.scrollHeight : 300;
+  }
 
   var pixelsPerFrame = scrollablePixels / (totalSeconds * 60);
-  return Math.max(0.05, Math.round(pixelsPerFrame * 100) / 100);
+  return Math.max(0.05, Math.round(pixelsPerFrame * 1000) / 1000);
 }
 
 function toggleAutoSpeedState() {
@@ -464,22 +603,22 @@ function toggleAutoSpeedState() {
   banner.style.maxWidth = '640px';
   banner.innerText =
     "⚡ Auto Calc (" + stats.beatsPerMeasure + "/4) — " +
-    "Total Beats: " + stats.beats +
-    " | Total Lines: " + stats.lines +
-    " | Beats / Line: " + stats.beatsPerLine;
+    "Lyric Beats: " + stats.lyricBeats +
+    " | Tab Beats: " + stats.tabBeats +
+    " | Lines: " + stats.lines +
+    " | Beats/Line: " + stats.beatsPerLine;
 
+  var infoZone = document.getElementById('stage-info');
   var stage = document.getElementById('prompter-stage');
-  var titleEl = stage.querySelector('.song-title');
-  if (titleEl && titleEl.nextSibling) {
-    stage.insertBefore(banner, titleEl.nextSibling);
-  } else {
+  if (infoZone) {
+    infoZone.insertBefore(banner, infoZone.firstChild);
+  } else if (stage) {
     stage.insertBefore(banner, stage.firstChild);
   }
 
   speedInput.value = calculateAutoScrollSpeed(stats);
 }
 
-// Metronome audio & visual engine
 function toggleMetronome() {
   var btn = document.getElementById('metro-btn');
   if (isMetroRunning) {

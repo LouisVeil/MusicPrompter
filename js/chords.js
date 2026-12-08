@@ -209,9 +209,13 @@ function renderSongChordDiagramsHTML(compLines, customChordDefs) {
 
   return cardsHtml ? ('<div class="chord-diagrams-strip">' + cardsHtml + '</div>') : "";
 }
+
 function openAllChordsModal() {
   var bodyEl = document.getElementById('all-chords-modal-body');
   if (!bodyEl) return;
+
+  var titleEl = document.querySelector('#all-chords-modal .modal-title');
+  if (titleEl) titleEl.innerText = "🎸 Guitar Chord Reference";
 
   var allDefs = Object.assign({}, DEFAULT_CHORD_DEFS);
   if (typeof activeSongName !== 'undefined' && activeSongName && loadedSongsMap[activeSongName]) {
@@ -226,13 +230,149 @@ function openAllChordsModal() {
     });
   }
 
-  var names = Object.keys(allDefs);
-  var cardsHtml = names.map(function(name) {
-    return buildSingleChordSVG(allDefs[name]);
-  }).join("");
+  var rootOrder = ["A", "B", "C", "D", "E", "F", "G"];
+  var groups = { "A": [], "B": [], "C": [], "D": [], "E": [], "F": [], "G": [], "Other": [] };
 
-  bodyEl.innerHTML = '<div style="font-size:12px; color:#aaa; margin-bottom:10px;">Showing ' + names.length + ' available chord diagrams (including any custom chords in the active song):</div>' +
-    '<div class="chord-diagrams-strip" style="margin:0;">' + cardsHtml + '</div>';
+  Object.keys(allDefs).forEach(function(name) {
+    var firstLetter = name.charAt(0).toUpperCase();
+    if (groups[firstLetter]) {
+      groups[firstLetter].push(name);
+    } else {
+      groups["Other"].push(name);
+    }
+  });
+
+  var rowsHtml = "";
+  rootOrder.concat(["Other"]).forEach(function(letter) {
+    var chordNames = groups[letter];
+    if (!chordNames || chordNames.length === 0) return;
+
+    chordNames.sort();
+    var cardsHtml = chordNames.map(function(name) {
+      return buildSingleChordSVG(allDefs[name]);
+    }).join("");
+
+    rowsHtml +=
+      '<div class="chord-diagrams-strip" style="margin: 0 0 10px 0; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto;">' +
+        cardsHtml +
+      '</div>';
+  });
+
+  bodyEl.innerHTML =
+    '<div style="font-size:12px; color:#aaa; margin-bottom:12px;">Showing ' + Object.keys(allDefs).length + ' chord diagrams organized A → G:</div>' +
+    rowsHtml;
 
   document.getElementById('all-chords-modal').classList.add('open');
 }
+
+function getActiveSongCustomChordDefs() {
+  var customDefs = {};
+  if (typeof activeSongName !== 'undefined' && activeSongName && loadedSongsMap[activeSongName]) {
+    loadedSongsMap[activeSongName].split(/\r?\n/).forEach(function(ln) {
+      var trimmed = ln.trim();
+      var lower = trimmed.toLowerCase();
+      if (lower.startsWith("{chorddef:") || lower.startsWith("{chord:")) {
+        var inner = trimmed.slice(trimmed.indexOf(":") + 1, trimmed.lastIndexOf("}")).trim();
+        var parsed = parseChordDefString(inner);
+        if (parsed) customDefs[parsed.name] = parsed;
+      }
+    });
+  }
+  return customDefs;
+}
+
+function openSongChordsModal() {
+  var bodyEl = document.getElementById('all-chords-modal-body');
+  var titleEl = document.querySelector('#all-chords-modal .modal-title');
+  if (!bodyEl) return;
+
+  if (!activeSongName || !loadedSongsMap[activeSongName]) {
+    alert("Select a song first to view its chord diagrams.");
+    return;
+  }
+
+  var rawLines = loadedSongsMap[activeSongName].split(/\r?\n/);
+  var customDefs = getActiveSongCustomChordDefs();
+  var stripHtml = renderSongChordDiagramsHTML(rawLines, customDefs);
+
+  if (titleEl) titleEl.innerText = "🎼 Chords — " + activeSongName;
+  bodyEl.innerHTML = stripHtml
+    ? stripHtml
+    : '<div style="color:#888; text-align:center; padding:16px;">No chord diagrams found for this song.</div>';
+
+  document.getElementById('all-chords-modal').classList.add('open');
+}
+
+var chordHoverTimer = null;
+var isChordPopoverPinned = false;
+
+function scheduleChordHoverPopup(chordName, targetEl) {
+  clearTimeout(chordHoverTimer);
+  chordHoverTimer = setTimeout(function() {
+    showChordQuickPopover(chordName, targetEl, false);
+  }, 1000);
+}
+
+function cancelChordHoverPopup() {
+  clearTimeout(chordHoverTimer);
+  if (!isChordPopoverPinned) {
+    hideChordQuickPopover();
+  }
+}
+
+function openSingleChordPopup(chordName, evt, targetEl) {
+  if (evt && evt.stopPropagation) evt.stopPropagation();
+  clearTimeout(chordHoverTimer);
+  showChordQuickPopover(chordName, targetEl || (evt && evt.currentTarget), true);
+}
+
+function showChordQuickPopover(chordName, targetEl, pinned) {
+  var pop = document.getElementById('chord-quick-popover');
+  if (!pop) return;
+
+  var cleanName = (chordName || "").trim();
+  var customDefs = getActiveSongCustomChordDefs();
+  var def = customDefs[cleanName] || DEFAULT_CHORD_DEFS[cleanName];
+
+  if (!def && cleanName.indexOf("/") !== -1) {
+    var base = cleanName.split("/").shift().trim();
+    def = customDefs[base] || DEFAULT_CHORD_DEFS[base];
+  }
+
+  pop.innerHTML = def
+    ? buildSingleChordSVG(def)
+    : '<div style="color:#aaa; font-size:12px; padding:4px 6px;">No diagram for <b>' + cleanName + '</b></div>';
+
+  pop.style.display = "block";
+  isChordPopoverPinned = !!pinned;
+
+  if (targetEl && targetEl.getBoundingClientRect) {
+    var rect = targetEl.getBoundingClientRect();
+    var popRect = pop.getBoundingClientRect();
+    var left = Math.max(10, Math.min(window.innerWidth - popRect.width - 10, rect.left + (rect.width / 2) - (popRect.width / 2)));
+    var top = rect.top - popRect.height - 8;
+    if (top < 75) {
+      top = rect.bottom + 8;
+    }
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+  }
+}
+
+function hideChordQuickPopover() {
+  var pop = document.getElementById('chord-quick-popover');
+  if (pop) pop.style.display = "none";
+  isChordPopoverPinned = false;
+}
+
+document.addEventListener('click', function(e) {
+  var pop = document.getElementById('chord-quick-popover');
+  if (!pop || pop.style.display === 'none') return;
+  if (!pop.contains(e.target) && !e.target.classList.contains('clickable-chord')) {
+    hideChordQuickPopover();
+  }
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') hideChordQuickPopover();
+});

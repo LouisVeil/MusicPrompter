@@ -127,4 +127,144 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
 }
+.clickable-chord {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.clickable-chord:hover {
+  background: rgba(79, 195, 247, 0.22);
+  text-decoration: underline;
+}
+#chord-quick-popover {
+  position: fixed;
+  z-index: 2500;
+  background: #1c1f26;
+  border: 1px solid #4fc3f7;
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+  pointer-events: auto;
+}
+/* Tab / Fingerpick Chord & Beat Visual Cues + Smooth Playhead */
+.tab-scroll-viewport {
+  position: relative;
+  overflow-x: auto;
+  scroll-behavior: auto;
+}
+.tab-playhead-line {
+  position: sticky;
+  left: 35%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 183, 77, 0.55);
+  pointer-events: none;
+  z-index: 3;
+}
+.tab-chord-row td {
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--chord-color);
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+.tab-beat-row td {
+  font-size: 10px;
+  color: #888;
+  border-bottom: 1px solid #333;
+  padding-bottom: 3px;
+  text-align: center;
+}
+.tab-beat-row td.downbeat {
+  color: #ffb74d;
+  font-weight: bold;
+}
+/* Tab / Fingerpick Chord & Beat Visual Cues + Smooth Scroll */
+.tab-scroll-viewport {
+  position: relative;
+  overflow-x: auto;
+  scroll-behavior: auto;
+}
+.tab-chord-row td {
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--chord-color);
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+.tab-chord-row td {
+  position: relative;
+  height: 18px;
+  padding: 0;
+}
+.tab-chord-row td .clickable-chord {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--chord-color);
+  white-space: nowrap;
+  z-index: 2;
+}
+.tab-beat-row td.downbeat {
+  color: #ffb74d;
+  font-weight: bold;
+}
+/* Hide riff title & playback buttons until hover for a clean stage view */
+.tab-viewer-box {
+  position: relative;
+}
+.tab-viewer-box .tab-viewer-header {
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  transition: opacity 0.18s ease, max-height 0.18s ease, padding 0.18s ease;
+}
+.tab-viewer-box:hover .tab-viewer-header,
+.tab-viewer-box:focus-within .tab-viewer-header {
+  opacity: 1;
+  max-height: 40px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+/* Constrain tab box inside table cells so only the tab scrolls horizontally */
+.tab-viewer-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 100%;
+}
+.tab-scroll-viewport {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+/* Fixed Vertical Playhead Line inside Tab / Fingerpick Viewports */
+.tab-playhead-line {
+  display: block;
+  position: absolute;
+  left: 26px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 183, 77, 0.75);
+  box-shadow: 0 0 6px rgba(255, 183, 77, 0.5);
+  pointer-events: none;
+  z-index: 3;
+}
+.tab-grid-table .tab-string-label {
+  position: sticky;
+  left: 0;
+  background: #181818;
+  z-index: 5;
+  padding-right: 4px;
+}
+

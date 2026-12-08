@@ -234,7 +234,6 @@ function selectSong(songName) {
     document.getElementById('scroll-speed').value = getManualSongScrollSpeed(rawMarkupText);
   }
   if (typeof appElapsedSeconds !== 'undefined') appElapsedSeconds = 0;
-  if (typeof alignCursorToFirstLine === 'function') alignCursorToFirstLine();
   if (typeof bindLineClickHandlers === 'function') bindLineClickHandlers();
   if (typeof updateAppCursorPosition === 'function') updateAppCursorPosition();
 }
@@ -433,6 +432,28 @@ function closeModalOnBackdrop(event, modalId) {
   }
 }
 
+function formatDirectiveLinkHtml(rawVal) {
+  var labelText = rawVal;
+  var urlTarget = rawVal;
+
+  // Support optional "Label | URL" format
+  if (rawVal.indexOf("|") !== -1) {
+    var parts = rawVal.split("|");
+    labelText = parts.shift().trim();
+    urlTarget = parts.join("|").trim();
+  }
+
+  // Check if urlTarget is a web URL or a relative media/video path
+  var isUrl = /^(https?:\/\/|spotify:)/i.test(urlTarget) || /\.(mp4|webm|mov|mp3|wav|m4a)(\?.*)?$/i.test(urlTarget) || urlTarget.indexOf("/") !== -1;
+  if (isUrl && urlTarget.indexOf(" ") === -1) {
+    var safeHref = urlTarget.replace(/"/g, "&quot;");
+    var displayTxt = labelText || urlTarget;
+    return "<a href='" + safeHref + "' target='_blank' rel='noopener noreferrer' style='color:#4fc3f7; text-decoration:underline;'>" + displayTxt + " ↗</a>";
+  }
+
+  return rawVal;
+}
+
 function openSongInfoModal() {
   var titleEl = document.getElementById('info-modal-title');
   var bodyEl = document.getElementById('info-modal-body');
@@ -455,7 +476,17 @@ function openSongInfoModal() {
       if (colonIdx !== -1) {
         var label = item.substring(0, colonIdx).trim();
         var val = item.substring(colonIdx + 1).trim();
+        var lowerLbl = label.toLowerCase();
         var formattedLabel = label.charAt(0).toUpperCase() + label.slice(1);
+
+        if (lowerLbl === "tutorial") {
+          formattedLabel = "🎓 Tutorial";
+          val = formatDirectiveLinkHtml(val);
+        } else if (lowerLbl === "media") {
+          formattedLabel = "🎬 Media";
+          val = formatDirectiveLinkHtml(val);
+        }
+
         infoHtml += "<div class='info-entry'><b>" + formattedLabel + ":</b> " + val + "</div>";
       } else {
         infoHtml += "<div class='info-entry'>" + item + "</div>";

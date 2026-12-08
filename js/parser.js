@@ -9,7 +9,12 @@ function parseLyricsLine(line, lSize, cSize, fontName) {
   var repeatIdx = 3;
 
   function buildChordHtml(chordText, beatNum) {
-    var html = chordText;
+    var safeArg = chordText.replace(/'/g, "\\'");
+    var html = "<span class='clickable-chord' " +
+               "onmouseenter=\"scheduleChordHoverPopup('" + safeArg + "', this)\" " +
+               "onmouseleave=\"cancelChordHoverPopup()\" " +
+               "onclick=\"openSingleChordPopup('" + safeArg + "', event, this)\">" +
+               chordText + "</span>";
     if (showBeatCount && beatNum && beatNum.length > 0) {
       html += "<span class='beat-count'>(" + beatNum + ")</span>";
     }
@@ -31,7 +36,7 @@ function parseLyricsLine(line, lSize, cSize, fontName) {
     });
     chordOnlyHtml = chordOnlyHtml.replace(/ (?![^<]*>)/g, '&nbsp;');
 
-    return "<div style='font-family:\"" + fontName + "\",monospace; font-size:" + (cSize + globalSizeModifier) + "pt; font-weight:bold; color:var(--chord-color);'>" + chordOnlyHtml + "</div>";
+    return "<div class='line-container' style='font-family:\"" + fontName + "\",monospace; font-size:" + (cSize + globalSizeModifier) + "pt; font-weight:bold; color:var(--chord-color);'>" + chordOnlyHtml + "</div>";
   }
 
   var m, idx = 0, lLine = "";
@@ -83,7 +88,7 @@ function parseLyricsLine(line, lSize, cSize, fontName) {
       }
     });
 
-    return "<div class='left-chords-row'>" +
+    return "<div class='left-chords-row line-container'>" +
            "<div class='left-chords-col' style='font-family:\"" + fontName + "\",monospace; font-size:" + (cSize + globalSizeModifier) + "pt;'>" + leftParts.join("&nbsp;&nbsp;&nbsp;") + "</div>" +
            "<div class='left-lyrics-col' style='font-family:\"" + fontName + "\",monospace; font-size:" + (lSize + globalSizeModifier) + "pt;'>" + fixedLyricsHtml + "</div>" +
            "</div>";
@@ -119,35 +124,48 @@ function parseLyricsLine(line, lSize, cSize, fontName) {
          "<div class='chord-row' style='font-family:\"" + fontName + "\",monospace; font-size:" + (lSize + globalSizeModifier) + "pt; min-height:" + (cSize * 1.2) + "px;'>" + fixedChordHtml + "</div>" +
          "<div class='lyrics-row' style='font-family:\"" + fontName + "\",monospace; font-size:" + (lSize + globalSizeModifier) + "pt; min-height:" + (lSize * 1.2) + "px;'>" + fixedLyricsHtml + "</div></div>";
 }
-
 function compileMarkupToHTML(lines) {
-  var showSongInfo = document.getElementById('opt-show-song-info') ? document.getElementById('opt-show-song-info').checked : false;
-  var showStrumInfo = document.getElementById('opt-show-strum-info') ? document.getElementById('opt-show-strum-info').checked : true;
-  var showParaName = document.getElementById('opt-show-para-name') ? document.getElementById('opt-show-para-name').checked : true;
-  var mergeLinesEl = document.getElementById('opt-merge-lines');
-  var shouldMergeLines = mergeLinesEl ? mergeLinesEl.checked : true;
-  var chordsLocEl = document.getElementById('opt-chords-location');
-  var isLeftChords = chordsLocEl && chordsLocEl.value === "left-of-lyrics";
-  var cellClass = isLeftChords ? "content-cell left-chords-mode" : "content-cell";
-
-  var showChordDiagramsEl = document.getElementById('opt-show-chord-diagrams');
-  var showChordDiagrams = showChordDiagramsEl ? showChordDiagramsEl.checked : true;
+  var lSz = 18, cSz = 14, fontFm = "Roboto Mono", lp = 20, rp = 80;
+  var inSongTable = false;
+  var seenFirstPara = false;
   var customChordDefs = {};
   var chordPosSetting = "top";
+  var inGuitarTab = false;
+  var guitarTabHeader = "";
+  var guitarTabLines = [];
 
-  var lSz = 18, cSz = 14, lp = 12, rp = 88;
-  var fontFm = "Roboto Mono";
-  var inSongTable = false, inGuitarTab = false, seenFirstPara = false;
-  var guitarTabHeader = "", guitarTabLines = [];
-  var html = "", comp = [];
+  var showParaEl = document.getElementById('opt-show-para-name');
+  var showParaName = showParaEl ? showParaEl.checked : false;
+
+  var showSongInfoEl = document.getElementById('opt-show-song-info');
+  var showSongInfo = showSongInfoEl ? showSongInfoEl.checked : false;
+
+  var showStrumInfoEl = document.getElementById('opt-show-strum-info');
+  var showStrumInfo = showStrumInfoEl ? showStrumInfoEl.checked : false;
+
+  var showChordDiagramsEl = document.getElementById('opt-show-chord-diagrams');
+  var showChordDiagrams = showChordDiagramsEl ? showChordDiagramsEl.checked : false;
+
+  var wrapEl = document.getElementById('opt-wrap-lines');
+  var wrapLines = wrapEl ? wrapEl.checked : false;
+  var cellClass = wrapLines ? 'lyrics-cell' : 'lyrics-cell nowrap';
+
+  var mergeLinesEl = document.getElementById('opt-merge-lines');
+  var shouldMergeLines = mergeLinesEl ? mergeLinesEl.checked : true;
+
+  var titleHtml = "", infoHtml = "", songHtml = "", comp = [];
   currentSongHeaderInfo = [];
   currentSongLayoutInfo = [];
 
   for (var i = 0; i < lines.length; i++) {
-    var cur = lines.at(i);
-    if (shouldMergeLines && cur.toLowerCase().startsWith("{merge}") && comp.length > 0) {
+    var cur = lines.at(i).trim();
+    if (cur.toLowerCase().startsWith("{merge}")) {
       var textToAppend = cur.substring(7).trim();
-      comp[comp.length - 1] = comp.at(comp.length - 1) + " " + textToAppend;
+      if (shouldMergeLines && comp.length > 0) {
+        comp[comp.length - 1] = comp.at(comp.length - 1) + " " + textToAppend;
+      } else {
+        comp.push(textToAppend);
+      }
       continue;
     }
     comp.push(cur);
@@ -160,7 +178,8 @@ function compileMarkupToHTML(lines) {
       if (trimmedLn.toLowerCase() === "{endtab}") {
         inGuitarTab = false;
         if (typeof parseTabBlock === "function" && typeof registerAndRenderTabHTML === "function") {
-          html += registerAndRenderTabHTML(parseTabBlock(guitarTabHeader, guitarTabLines));
+          var closedTabHtml = registerAndRenderTabHTML(parseTabBlock(guitarTabHeader, guitarTabLines));
+          if (seenFirstPara) { songHtml += closedTabHtml; } else { infoHtml += closedTabHtml; }
         }
         guitarTabHeader = "";
         guitarTabLines = [];
@@ -177,7 +196,11 @@ function compileMarkupToHTML(lines) {
       var v = cIdx !== -1 ? d.substring(cIdx + 1).trim() : "";
 
       if (k === "tab") {
-        if (inSongTable) { html += "</td></tr></table>"; inSongTable = false; }
+        seenFirstPara = true;
+        if (!inSongTable) {
+          songHtml += "<table class='song-table'><tr>" + (showParaName ? "<td class='para-cell'></td>" : "") + "<td class='" + cellClass + "'>";
+          inSongTable = true;
+        }
         inGuitarTab = true;
         guitarTabHeader = v;
         guitarTabLines = [];
@@ -185,20 +208,25 @@ function compileMarkupToHTML(lines) {
       }
 
       if (k === "tabpick") {
-        if (inSongTable) { html += "</td></tr></table>"; inSongTable = false; }
+        seenFirstPara = true;
+        if (!inSongTable) {
+          songHtml += "<table class='song-table'><tr>" + (showParaName ? "<td class='para-cell'></td>" : "") + "<td class='" + cellClass + "'>";
+          inSongTable = true;
+        }
         if (typeof parseTabPickLine === "function" && typeof registerAndRenderTabHTML === "function") {
-          html += registerAndRenderTabHTML(parseTabPickLine(v));
+          songHtml += registerAndRenderTabHTML(parseTabPickLine(v));
         }
         return;
       }
 
       if (k === "para") {
         seenFirstPara = true;
-        if (inSongTable) { html += "</td></tr>"; } else { html += "<table class='song-table'>"; inSongTable = true; }
+        var paraDisplayName = v.split("|").at(0).trim();
+        if (inSongTable) { songHtml += "</td></tr>"; } else { songHtml += "<table class='song-table'>"; inSongTable = true; }
         if (showParaName) {
-          html += "<tr><td class='para-cell'>" + v + "</td><td class='" + cellClass + "'>";
+          songHtml += "<tr><td class='para-cell'>" + paraDisplayName + "</td><td class='" + cellClass + "'>";
         } else {
-          html += "<tr><td class='" + cellClass + "'>";
+          songHtml += "<tr><td class='" + cellClass + "'>";
         }
         return;
       }
@@ -214,9 +242,9 @@ function compileMarkupToHTML(lines) {
       }
 
       if (k === "title") {
-        html += "<div class='song-title'>" + v + "</div>";
+        titleHtml += "<div class='song-title'>" + v + "</div>";
       } else if (k === "subtitle") {
-        html += "<div class='song-subtitle'>" + v + "</div>";
+        titleHtml += "<div class='song-subtitle'>" + v + "</div>";
       } else if (k === "lyricssize") {
         lSz = parseFloat(v) || 18;
       } else if (k === "chordssize") {
@@ -227,9 +255,11 @@ function compileMarkupToHTML(lines) {
         var sp = v.split(/\s+/).map(Number);
         if (sp.length === 2 && !isNaN(sp.at(0)) && !isNaN(sp.at(1))) { lp = sp.at(0); rp = sp.at(1); }
       } else if (k === "empty") {
-        html += "<div class='empty-space' style='height:" + (lSz * 1.5) + "px;'></div>";
+        var emptyDiv = "<div class='empty-space' style='height:" + (lSz * 1.5) + "px;'></div>";
+        if (seenFirstPara) { songHtml += emptyDiv; } else { infoHtml += emptyDiv; }
       } else if (k === "split") {
-        html += "<div style='clear:both;'></div>";
+        var splitDiv = "<div style='clear:both;'></div>";
+        if (seenFirstPara) { songHtml += splitDiv; } else { infoHtml += splitDiv; }
       } else if (k === "chorddef" || k === "chord") {
         if (typeof parseChordDefString === "function") {
           var parsedDef = parseChordDefString(v);
@@ -241,7 +271,11 @@ function compileMarkupToHTML(lines) {
         var isStrumTag = (k.indexOf("strum") !== -1 || k.indexOf("pick") !== -1);
         if (isStrumTag && !showStrumInfo) return;
         if (!seenFirstPara && !isStrumTag && !showSongInfo) return;
-        html += "<div class='meta-line'><b>" + (k.charAt(0).toUpperCase() + k.slice(1)) + ":</b> " + v + "</div>";
+        var displayVal = (k === "tutorial" || k === "media") && typeof formatDirectiveLinkHtml === "function"
+          ? formatDirectiveLinkHtml(v)
+          : v;
+        var metaDiv = "<div class='meta-line'><b>" + (k.charAt(0).toUpperCase() + k.slice(1)) + ":</b> " + displayVal + "</div>";
+        if (seenFirstPara) { songHtml += metaDiv; } else { infoHtml += metaDiv; }
       }
       return;
     }
@@ -249,39 +283,38 @@ function compileMarkupToHTML(lines) {
     if (!seenFirstPara && trimmedLn !== "") {
       seenFirstPara = true;
       if (!inSongTable) {
-        html += "<table class='song-table'><tr>" + (showParaName ? "<td class='para-cell'></td>" : "") + "<td class='" + cellClass + "'>";
+        songHtml += "<table class='song-table'><tr>" + (showParaName ? "<td class='para-cell'></td>" : "") + "<td class='" + cellClass + "'>";
         inSongTable = true;
       }
     }
 
     if (trimmedLn === "") {
-      html += "<div style='height:" + (lSz * 0.7) + "px;'></div>";
+      var spacerDiv = "<div style='height:" + (lSz * 0.7) + "px;'></div>";
+      if (seenFirstPara) { songHtml += spacerDiv; } else { infoHtml += spacerDiv; }
     } else {
-      html += parseLyricsLine(ln, lSz, cSz, fontFm);
+      songHtml += parseLyricsLine(ln, lSz, cSz, fontFm);
     }
   });
 
   if (inGuitarTab && guitarTabLines.length > 0 && typeof parseTabBlock === "function") {
-    html += registerAndRenderTabHTML(parseTabBlock(guitarTabHeader, guitarTabLines));
+    var trailingTab = registerAndRenderTabHTML(parseTabBlock(guitarTabHeader, guitarTabLines));
+    if (seenFirstPara) { songHtml += trailingTab; } else { infoHtml += trailingTab; }
   }
 
-  if (inSongTable) html += "</td></tr></table>";
+  if (inSongTable) songHtml += "</td></tr></table>";
 
   if (showChordDiagrams && chordPosSetting !== "none" && typeof renderSongChordDiagramsHTML === "function") {
     var diagramsHtml = renderSongChordDiagramsHTML(comp, customChordDefs);
     if (diagramsHtml) {
       if (chordPosSetting === "bottom") {
-        html += diagramsHtml;
+        songHtml += diagramsHtml;
       } else {
-        var firstTableIdx = html.indexOf("<table class='song-table'>");
-        if (firstTableIdx !== -1) {
-          html = html.slice(0, firstTableIdx) + diagramsHtml + html.slice(firstTableIdx);
-        } else {
-          html = diagramsHtml + html;
-        }
+        infoHtml += diagramsHtml;
       }
     }
   }
 
-  return html;
+  return "<div id='stage-title'>" + titleHtml + "</div>" +
+         "<div id='stage-info'>" + infoHtml + "</div>" +
+         "<div id='stage-song'>" + songHtml + "</div>";
 }
