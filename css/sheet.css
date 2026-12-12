@@ -268,3 +268,10 @@
   padding-right: 4px;
 }
 
+/* Active Chord Step Highlight (Zero width shift) */
+.clickable-chord.active-chord-step {
+  background: #ffb74d;
+  color: #111 !important;
+  border-radius: 3px;
+  box-shadow: 0 0 8px rgba(255, 183, 77, 0.75);
+}

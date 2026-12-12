@@ -1,6 +1,7 @@
 var appElapsedSeconds = 0;
 var lastFrameTimestamp = null;
 var scrollStartTop = 0;
+var manualScrollAccumulator = 0;
 var currentSongGlobalTempo = null;
 var currentSongStyleTempos = {};
 
@@ -48,6 +49,7 @@ function toggleScroll() {
   if (isScrolling) {
     cancelAnimationFrame(scrollInterval);
     if (typeof stopActiveTabPlayback === 'function') stopActiveTabPlayback();
+    if (typeof clearActiveChordStepHighlights === 'function') clearActiveChordStepHighlights();
     btn.innerText = "▶ Play";
     btn.className = "btn play";
     isScrolling = false;
@@ -70,6 +72,7 @@ function toggleScroll() {
     }
 
     scrollStartTop = viewport.scrollTop;
+    manualScrollAccumulator = viewport.scrollTop;
     var startElapsed = appElapsedSeconds;
     var pausedTabSec = 0;
     var triggeredTabIds = {};
@@ -115,38 +118,77 @@ function toggleScroll() {
       }
 
       var baseSpeed = parseFloat(document.getElementById('scroll-speed').value) || 0.2;
+      var songTimelineSec = appElapsedSeconds - pausedTabSec;
       var activeSec = appElapsedSeconds - startElapsed - pausedTabSec;
 
-      if (isAuto && activeSongName && loadedSongsMap[activeSongName]) {
+      if (activeSongName && loadedSongsMap[activeSongName] && typeof buildChordStepTimeline === 'function') {
+        var csTimeline = buildChordStepTimeline(loadedSongsMap[activeSongName]);
+        if (applyChordStepFrame(csTimeline, songTimelineSec, viewport)) {
+          scrollInterval = requestAnimationFrame(animationStep);
+          return;
+        }
+      }
+
+      if (activeSongName && loadedSongsMap[activeSongName]) {
         var curStats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
         var lineEls = getSongLineElements();
-        var secMilestones = getExactLineSecondMilestones(curStats, lineEls.length);
-        var activeLineIdx = 0;
-        for (var mIdx = 0; mIdx < secMilestones.length; mIdx++) {
-          if (activeSec < secMilestones.at(mIdx)) {
-            activeLineIdx = mIdx;
-            break;
-          }
-          activeLineIdx = mIdx;
-        }
         var lineBpms = curStats.lineBpmList || [];
-        var activeLineBpm = lineBpms.at(activeLineIdx) || curStats.globalTempo || parseFloat(document.getElementById('metro-bpm').value) || 90;
-        var globalBpm = curStats.globalTempo || parseFloat(document.getElementById('metro-bpm').value) || 90;
+        var globalBpm = curStats.globalTempo || 90;
+        var activeLineIdx = 0;
+
+        if (isAuto) {
+          var secMilestones = getExactLineSecondMilestones(curStats, lineEls.length);
+          for (var mIdx = 0; mIdx < secMilestones.length; mIdx++) {
+            if (activeSec < secMilestones.at(mIdx)) {
+              activeLineIdx = mIdx;
+              break;
+            }
+            activeLineIdx = mIdx;
+          }
+        } else if (lineEls.length > 0) {
+          for (var vIdx = 0; vIdx < lineEls.length; vIdx++) {
+            var lRect = lineEls.item(vIdx).getBoundingClientRect();
+            if (lRect.top <= readY + 4) {
+              activeLineIdx = vIdx;
+            } else {
+              break;
+            }
+          }
+        }
+
+        var activeLineBpm = lineBpms.at(activeLineIdx) || globalBpm;
 
         var bpmInput = document.getElementById('metro-bpm');
         if (bpmInput && Math.round(parseFloat(bpmInput.value)) !== Math.round(activeLineBpm)) {
           bpmInput.value = Math.round(activeLineBpm);
+          bpmInput.style.background = '#ffb74d';
+          bpmInput.style.color = '#111';
+          setTimeout(function() {
+            bpmInput.style.background = '';
+            bpmInput.style.color = '';
+          }, 450);
           if (typeof updateMetronomeTempo === 'function') updateMetronomeTempo();
         }
 
         var tempoRatio = globalBpm > 0 ? (activeLineBpm / globalBpm) : 1.0;
-        viewport.scrollTop += (deltaSec * 60 * baseSpeed * tempoRatio);
+        if (isAuto) {
+          viewport.scrollTop += (deltaSec * 60 * baseSpeed * tempoRatio);
+        } else {
+          if (Math.abs(viewport.scrollTop - manualScrollAccumulator) > 4) {
+            manualScrollAccumulator = viewport.scrollTop;
+          }
+          manualScrollAccumulator += (deltaSec * 60 * baseSpeed * tempoRatio);
+          if (Math.abs(viewport.scrollTop - manualScrollAccumulator) >= 1) {
+            viewport.scrollTop = manualScrollAccumulator;
+          }
+        }
       } else {
         var targetScrollTop = scrollStartTop + (activeSec * 60 * baseSpeed);
         if (Math.abs(viewport.scrollTop - targetScrollTop) >= 1) {
           viewport.scrollTop = targetScrollTop;
         }
       }
+
 
       updateAppCursorPosition(activeSec);
       scrollInterval = requestAnimationFrame(animationStep);
@@ -240,9 +282,14 @@ function jumpCursorToLine(lineIdx) {
   if (!targetEl) return;
 
   if (activeSongName && loadedSongsMap[activeSongName]) {
-    var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
-    var milestones = getExactLineSecondMilestones(stats, lineEls.length);
-    appElapsedSeconds = lineIdx === 0 ? 0 : milestones.at(lineIdx - 1);
+    var csToggle = document.getElementById('chord-step-toggle');
+    if (csToggle && csToggle.checked && typeof getChordStepStartSecForLine === 'function') {
+      appElapsedSeconds = getChordStepStartSecForLine(loadedSongsMap[activeSongName], lineIdx);
+    } else {
+      var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
+      var milestones = getExactLineSecondMilestones(stats, lineEls.length);
+      appElapsedSeconds = lineIdx === 0 ? 0 : milestones.at(lineIdx - 1);
+    }
   }
 
   var viewport = document.getElementById('viewport');
@@ -251,6 +298,7 @@ function jumpCursorToLine(lineIdx) {
 
   viewport.scrollTop += (lineBottomTarget - readY);
   scrollStartTop = viewport.scrollTop;
+  manualScrollAccumulator = viewport.scrollTop;
   lastFrameTimestamp = performance.now();
 
   updateAppCursorPosition(appElapsedSeconds);
@@ -273,13 +321,21 @@ function syncCursorToViewport() {
   });
 
   if (activeSongName && loadedSongsMap[activeSongName]) {
-    var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
-    var milestones = getExactLineSecondMilestones(stats, lineEls.length);
-    appElapsedSeconds = closestIdx === 0 ? 0 : milestones.at(closestIdx - 1);
+    var csToggleSync = document.getElementById('chord-step-toggle');
+    if (csToggleSync && csToggleSync.checked && typeof getChordStepStartSecForLine === 'function') {
+      appElapsedSeconds = getChordStepStartSecForLine(loadedSongsMap[activeSongName], closestIdx);
+    } else {
+      var stats = analyzeSongBeatsAndLines(loadedSongsMap[activeSongName]);
+      var milestones = getExactLineSecondMilestones(stats, lineEls.length);
+      appElapsedSeconds = closestIdx === 0 ? 0 : milestones.at(closestIdx - 1);
+    }
   }
 
   var viewport = document.getElementById('viewport');
-  if (viewport) scrollStartTop = viewport.scrollTop;
+  if (viewport) {
+    scrollStartTop = viewport.scrollTop;
+    manualScrollAccumulator = viewport.scrollTop;
+  }
   lastFrameTimestamp = performance.now();
 
   updateAppCursorPosition(appElapsedSeconds);

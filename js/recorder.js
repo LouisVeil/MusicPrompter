@@ -100,6 +100,12 @@ async function toggleRecordingSession() {
     stopRecordingSession();
     return;
   }
+  
+  var modeSel = document.getElementById('rec-source-mode');
+  if (modeSel && modeSel.value === 'spotify' && typeof startSpotifyTabCaptureSession === 'function') {
+    await startSpotifyTabCaptureSession();
+    return;
+  }
 
   try {
     ensureBeatAudioCtx();
@@ -229,9 +235,17 @@ function renderRecordedTakes() {
     actions.style.display = 'flex';
     actions.style.gap = '4px';
 
+    var linkBtn = document.createElement('button');
+    linkBtn.className = 'control-btn';
+    linkBtn.innerText = '📌';
+    linkBtn.title = 'Save File & Link {Media:} to Active Song';
+    linkBtn.onclick = function() {
+      if (typeof saveTakeAndLinkToActiveSong === 'function') saveTakeAndLinkToActiveSong(take.id);
+    };
+
     var dlBtn = document.createElement('a');
     dlBtn.href = take.url;
-    dlBtn.download = take.name.replace(/[^a-z0-9_\- ]/gi, '_') + '.webm';
+    dlBtn.download = take.name.replace(/[^a-z0-9_\- ]/gi, '_') + '.' + (take.ext || 'webm');
     dlBtn.className = 'control-btn';
     dlBtn.style.textDecoration = 'none';
     dlBtn.innerText = '💾';
@@ -246,6 +260,7 @@ function renderRecordedTakes() {
       renderRecordedTakes();
     };
 
+    actions.appendChild(linkBtn);
     actions.appendChild(dlBtn);
     actions.appendChild(delBtn);
     top.appendChild(actions);

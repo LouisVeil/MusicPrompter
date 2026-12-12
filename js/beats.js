@@ -24,6 +24,9 @@ var TRACK_CATALOG = {
       { id: 'rock', label: 'Rock Straight' },
       { id: 'pop', label: 'Pop Groove' },
       { id: 'funk', label: 'Funk Syncopated' },
+      { id: 'motown', label: 'Motown / Soul' },
+      { id: 'ballad', label: 'Half-Time Ballad' },
+      { id: 'disco', label: 'Disco / 4-on-Floor' },
       { id: 'shuffle', label: 'Blues Shuffle' },
       { id: 'bossa', label: 'Bossa Nova' },
       { id: 'reggae', label: 'Reggae One-Drop' },
@@ -37,7 +40,9 @@ var TRACK_CATALOG = {
       { id: 'root-fifth', label: 'Root - Fifth' },
       { id: 'rock-eighths', label: 'Rock 8th Pulse' },
       { id: 'walking', label: 'Walking Bass' },
+      { id: 'motown-bass', label: 'Motown / Soul Melodic' },
       { id: 'funk-octave', label: 'Funk Octave Groove' },
+      { id: 'disco-octave', label: 'Disco Octaves' },
       { id: 'reggae-dub', label: 'Reggae Dub' },
       { id: 'bossa-bass', label: 'Bossa Nova Bass' }
     ]
@@ -46,9 +51,11 @@ var TRACK_CATALOG = {
     icon: '🪕', label: 'Guitar', defaultVol: 65,
     styles: [
       { id: 'chord-strum', label: 'Chord: Folk Strum' },
+      { id: 'chord-16th', label: 'Chord: Acoustic 16th Groove' },
       { id: 'chord-funk', label: 'Chord: Funk Chop' },
       { id: 'chord-reggae', label: 'Chord: Reggae Skank' },
       { id: 'riff-arp', label: 'Riff: Fingerpick Arp' },
+      { id: 'riff-travis', label: 'Riff: Travis Picking' },
       { id: 'riff-blues', label: 'Riff: Blues Shuffle' }
     ]
   },
@@ -56,6 +63,7 @@ var TRACK_CATALOG = {
     icon: '🎹', label: 'Piano', defaultVol: 65,
     styles: [
       { id: 'chord-comp', label: 'Chord: Pop Comping' },
+      { id: 'chord-jazz7', label: 'Chord: Warm 7th Voicings' },
       { id: 'chord-bossa', label: 'Chord: Bossa Syncopation' },
       { id: 'riff-arp', label: 'Riff: Ballad Arpeggio' },
       { id: 'riff-boogie', label: 'Riff: Boogie Woogie' }
@@ -63,37 +71,46 @@ var TRACK_CATALOG = {
   }
 };
 
+// Velocity levels: 0 = rest, 1 = ghost/soft, 2 = normal, 3 = accent
 var DRUM_PATTERNS = {
-  rock:    { steps: 16, kick: "1000100010001000".split("").map(Number), snare: "0000100000001000".split("").map(Number), hat: "1010101010101010".split("").map(Number) },
-  pop:     { steps: 16, kick: "1000001010100000".split("").map(Number), snare: "0000100000001000".split("").map(Number), hat: "1111111111111111".split("").map(Number) },
-  funk:    { steps: 16, kick: "1001001000100100".split("").map(Number), snare: "0000100100001010".split("").map(Number), hat: "1011101110111011".split("").map(Number) },
-  shuffle: { steps: 12, kick: "100000100000".split("").map(Number),     snare: "000100000100".split("").map(Number),     hat: "101101101101".split("").map(Number) },
-  bossa:   { steps: 16, kick: "1001100110011001".split("").map(Number), snare: "1001001000100100".split("").map(Number), hat: "1010101010101010".split("").map(Number) },
-  reggae:  { steps: 16, kick: "0000100000001000".split("").map(Number), snare: "0000100000001000".split("").map(Number), hat: "1010101010101010".split("").map(Number) },
-  waltz:   { steps: 12, kick: "100000000000".split("").map(Number),     snare: "000010001000".split("").map(Number),     hat: "100010001000".split("").map(Number) },
-  country: { steps: 16, kick: "1000000010000000".split("").map(Number), snare: "0000101000001010".split("").map(Number), hat: "1111111111111111".split("").map(Number) }
+  rock:    { steps: 16, kick: "3000001030000000".split("").map(Number), snare: "0000300100003001".split("").map(Number), hat: "3121312131213121".split("").map(Number) },
+  pop:     { steps: 16, kick: "3000002030200000".split("").map(Number), snare: "0000300100003000".split("").map(Number), hat: "3121312131213122".split("").map(Number) },
+  funk:    { steps: 16, kick: "3002002000300200".split("").map(Number), snare: "0000300101003010".split("").map(Number), hat: "3123212331232123".split("").map(Number) },
+  motown:  { steps: 16, kick: "3000200030002000".split("").map(Number), snare: "0000300000003000".split("").map(Number), hat: "2020202020202020".split("").map(Number) },
+  ballad:  { steps: 16, kick: "3000000230000000".split("").map(Number), snare: "0000000030000001".split("").map(Number), hat: "2010201020102012".split("").map(Number) },
+  disco:   { steps: 16, kick: "3000300030003000".split("").map(Number), snare: "0000300000003000".split("").map(Number), hat: "1030103010301030".split("").map(Number) },
+  shuffle: { steps: 12, kick: "300000200000".split("").map(Number),     snare: "000301000301".split("").map(Number),     hat: "302201302201".split("").map(Number) },
+  bossa:   { steps: 16, kick: "3002200230022002".split("").map(Number), snare: "2002002000200200".split("").map(Number), hat: "2121212121212121".split("").map(Number) },
+  reggae:  { steps: 16, kick: "0000300000003000".split("").map(Number), snare: "0000300100003000".split("").map(Number), hat: "2131213121312131".split("").map(Number) },
+  waltz:   { steps: 12, kick: "300000000000".split("").map(Number),     snare: "000020002000".split("").map(Number),     hat: "301020102010".split("").map(Number) },
+  country: { steps: 16, kick: "3000000020000000".split("").map(Number), snare: "0000301000003010".split("").map(Number), hat: "2131213121312131".split("").map(Number) }
 };
 
 var BASS_PATTERNS = {
-  'root-fifth':   [0,null,null,null, null,null,null,null, 7,null,null,null, null,null,null,null],
+  'root-fifth':   [0,null,null,null, null,null,7,null,    7,null,null,null, 0,null,null,null],
   'rock-eighths': [0,null,0,null,    0,null,0,null,       5,null,5,null,    7,null,7,null],
-  'walking':      [0,null,null,null, 4,null,null,null,    7,null,null,null, 9,null,null,null],
-  'funk-octave':  [0,null,12,null,   null,0,null,7,       10,null,12,null,  0,null,null,null],
+  'walking':      [0,null,null,null, 4,null,null,null,    7,null,null,null, 9,null,7,null],
+  'motown-bass':  [0,null,null,0,    4,null,7,null,       9,null,7,null,    4,null,2,null],
+  'funk-octave':  [0,null,12,null,   null,0,null,7,       10,null,12,null,  0,null,7,null],
+  'disco-octave': [0,null,12,null,   0,null,12,null,      0,null,12,null,   0,null,12,null],
   'reggae-dub':   [0,null,null,0,    null,null,7,null,    0,null,null,null, null,null,null,null],
   'bossa-bass':   [0,null,null,7,    7,null,null,0,       0,null,null,7,    7,null,null,0]
 };
 
 var GUITAR_PATTERNS = {
-  'chord-strum':  { mode: 'chord', steps: "1000101000101010".split("").map(Number) },
-  'chord-funk':   { mode: 'chord', steps: "0010001001001010".split("").map(Number) },
-  'chord-reggae': { mode: 'chord', steps: "0010001000100010".split("").map(Number) },
+  'chord-strum':  { mode: 'chord', steps: "3000202000202010".split("").map(Number) },
+  'chord-16th':   { mode: 'chord', steps: "3010201230102012".split("").map(Number) },
+  'chord-funk':   { mode: 'chord', steps: "0030002001003010".split("").map(Number) },
+  'chord-reggae': { mode: 'chord', steps: "0030003000300030".split("").map(Number) },
   'riff-arp':     { mode: 'riff',  notes: [0,null,7,null, 12,null,16,null, 19,null,16,null, 12,null,7,null] },
+  'riff-travis':  { mode: 'riff',  notes: [0,null,12,null, 7,null,16,null, 0,null,14,null, 7,null,12,null] },
   'riff-blues':   { mode: 'riff',  notes: [0,null,null,4, null,null,7,null, 9,null,null,7, null,null,4,null] }
 };
 
 var PIANO_PATTERNS = {
-  'chord-comp':   { mode: 'chord', steps: "1000001000100000".split("").map(Number) },
-  'chord-bossa':  { mode: 'chord', steps: "1001001000100100".split("").map(Number) },
+  'chord-comp':   { mode: 'chord', steps: "3000002000200010".split("").map(Number) },
+  'chord-jazz7':  { mode: 'chord', jazz7: true, steps: "3001002000200010".split("").map(Number) },
+  'chord-bossa':  { mode: 'chord', steps: "3002002000200200".split("").map(Number) },
   'riff-arp':     { mode: 'riff',  notes: [0,null,4,null, 7,null,12,null, 16,null,12,null, 7,null,4,null] },
   'riff-boogie':  { mode: 'riff',  notes: [0,null,4,null, 7,null,9,null, 10,null,9,null, 7,null,4,null] }
 };
@@ -112,9 +129,30 @@ function ensureBeatAudioCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
   if (!beatMasterGain) {
+    var comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.setValueAtTime(-16, audioCtx.currentTime);
+    comp.knee.setValueAtTime(12, audioCtx.currentTime);
+    comp.ratio.setValueAtTime(3.5, audioCtx.currentTime);
+    comp.attack.setValueAtTime(0.008, audioCtx.currentTime);
+    comp.release.setValueAtTime(0.18, audioCtx.currentTime);
+
+    var roomDelay = audioCtx.createDelay();
+    roomDelay.delayTime.setValueAtTime(0.038, audioCtx.currentTime);
+    var roomFilter = audioCtx.createBiquadFilter();
+    roomFilter.type = 'lowpass';
+    roomFilter.frequency.setValueAtTime(1400, audioCtx.currentTime);
+    var roomGain = audioCtx.createGain();
+    roomGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+
     beatMasterGain = audioCtx.createGain();
     beatMasterGain.gain.setValueAtTime(1.0, audioCtx.currentTime);
-    beatMasterGain.connect(audioCtx.destination);
+
+    beatMasterGain.connect(comp);
+    beatMasterGain.connect(roomDelay);
+    roomDelay.connect(roomFilter);
+    roomFilter.connect(roomGain);
+    roomGain.connect(comp);
+    comp.connect(audioCtx.destination);
   }
 }
 
@@ -224,6 +262,7 @@ function renderBeatTracks() {
     container.appendChild(card);
   });
 }
+
 function getBeatSettingsState() {
   return {
     key: document.getElementById('beat-key-select').value,
@@ -297,100 +336,151 @@ function triggerBeatStep(step, time, stepDur) {
 
   activeBeatTracks.forEach(function(tr) {
     if (!tr.on || tr.vol <= 0) return;
-    var vol = tr.vol / 100;
+    var baseVol = tr.vol / 100;
+    var velScale = [0, 0.38, 0.72, 1.0];
 
     if (tr.type === 'drums') {
       var dPat = DRUM_PATTERNS[tr.style] || DRUM_PATTERNS.rock;
       var dStep = step % dPat.steps;
-      if (dPat.kick[dStep]) synthKick(time, vol);
-      if (dPat.snare[dStep]) synthSnare(time, vol);
-      if (dPat.hat[dStep]) synthHiHat(time, vol * 0.6);
+      var kVel = dPat.kick[dStep];
+      var sVel = dPat.snare[dStep];
+      var hVel = dPat.hat[dStep];
+      if (kVel) synthKick(time, baseVol * velScale[kVel]);
+      if (sVel) synthSnare(time, baseVol * velScale[sVel], sVel === 1);
+      if (hVel) synthHiHat(time, baseVol * velScale[hVel] * 0.65, hVel === 3);
     } else if (tr.type === 'bass') {
       var bArr = BASS_PATTERNS[tr.style] || BASS_PATTERNS['root-fifth'];
       var semi = bArr[melStep];
       if (semi !== null && semi !== undefined) {
         if (isMinor && semi === 4) semi = 3;
         if (isMinor && semi === 9) semi = 8;
-        synthBassNote(time, (rootFreq / 2) * Math.pow(2, semi / 12), vol, stepDur * 1.8);
+        var accent = (melStep % 4 === 0) ? 1.0 : 0.82;
+        synthBassNote(time, (rootFreq / 2) * Math.pow(2, semi / 12), baseVol * accent, stepDur * 1.9);
       }
     } else if (tr.type === 'guitar' || tr.type === 'piano') {
       var bank = (tr.type === 'guitar') ? GUITAR_PATTERNS : PIANO_PATTERNS;
       var pat = bank[tr.style];
       if (!pat) return;
       if (pat.mode === 'chord' && pat.steps[melStep]) {
-        synthChord(time, rootFreq, isMinor, vol, tr.type, stepDur * (tr.type === 'guitar' ? 1.5 : 2.2));
+        var cVel = velScale[pat.steps[melStep]] || 0.8;
+        synthChord(time, rootFreq, isMinor, baseVol * cVel, tr.type, stepDur * (tr.type === 'guitar' ? 1.6 : 2.4), !!pat.jazz7);
       } else if (pat.mode === 'riff' && pat.notes[melStep] !== null && pat.notes[melStep] !== undefined) {
         var rSemi = pat.notes[melStep];
         if (isMinor && rSemi === 4) rSemi = 3;
         if (isMinor && rSemi === 16) rSemi = 15;
-        synthPluckNote(time, rootFreq * Math.pow(2, rSemi / 12), vol, tr.type, stepDur * 1.8);
+        var rAcc = (melStep % 4 === 0) ? 1.0 : 0.8;
+        synthPluckNote(time, rootFreq * Math.pow(2, rSemi / 12), baseVol * rAcc, tr.type, stepDur * 1.9);
       }
     }
   });
 }
-
 function synthKick(time, vol) {
   var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(140, time);
-  osc.frequency.exponentialRampToValueAtTime(38, time + 0.12);
-  gain.gain.setValueAtTime(vol * 0.9, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.25);
-  osc.connect(gain); gain.connect(getBeatOutputNode());
-  osc.start(time); osc.stop(time + 0.26);
-}
-
-function synthSnare(time, vol) {
-  var len = audioCtx.sampleRate * 0.15, buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
-  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-  var noise = audioCtx.createBufferSource(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
-  noise.buffer = buf; filter.type = 'highpass'; filter.frequency.setValueAtTime(900, time);
-  gain.gain.setValueAtTime(vol * 0.55, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
-  noise.connect(filter); filter.connect(gain); gain.connect(getBeatOutputNode());
-  noise.start(time); noise.stop(time + 0.16);
-}
-
-function synthHiHat(time, vol) {
-  var len = audioCtx.sampleRate * 0.05, buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
-  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-  var noise = audioCtx.createBufferSource(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
-  noise.buffer = buf; filter.type = 'highpass'; filter.frequency.setValueAtTime(6500, time);
-  gain.gain.setValueAtTime(vol * 0.35, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
-  noise.connect(filter); filter.connect(gain); gain.connect(getBeatOutputNode());
-  noise.start(time); noise.stop(time + 0.06);
-}
-function synthBassNote(time, freq, vol, dur) {
-  var osc = audioCtx.createOscillator(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
-  osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, time);
-  filter.type = 'lowpass'; filter.frequency.setValueAtTime(420, time);
+  osc.frequency.setValueAtTime(125, time);
+  osc.frequency.exponentialRampToValueAtTime(42, time + 0.09);
+  osc.frequency.exponentialRampToValueAtTime(32, time + 0.24);
   gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(vol * 0.75, time + 0.015);
+  gain.gain.linearRampToValueAtTime(vol * 0.95, time + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.26);
+  osc.connect(gain); gain.connect(getBeatOutputNode());
+  osc.start(time); osc.stop(time + 0.27);
+}
+
+function synthSnare(time, vol, isGhost) {
+  var bodyOsc = audioCtx.createOscillator(), bodyGain = audioCtx.createGain();
+  bodyOsc.type = 'triangle';
+  bodyOsc.frequency.setValueAtTime(isGhost ? 175 : 195, time);
+  bodyOsc.frequency.exponentialRampToValueAtTime(115, time + 0.08);
+  bodyGain.gain.setValueAtTime(vol * (isGhost ? 0.35 : 0.5), time);
+  bodyGain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+  bodyOsc.connect(bodyGain); bodyGain.connect(getBeatOutputNode());
+  bodyOsc.start(time); bodyOsc.stop(time + 0.12);
+
+  var dur = isGhost ? 0.09 : 0.17;
+  var len = Math.floor(audioCtx.sampleRate * dur), buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  var noise = audioCtx.createBufferSource(), bp = audioCtx.createBiquadFilter(), lp = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
+  noise.buffer = buf;
+  bp.type = 'bandpass'; bp.frequency.setValueAtTime(1800, time); bp.Q.setValueAtTime(0.9, time);
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(5200, time);
+  gain.gain.setValueAtTime(vol * 0.52, time);
   gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
-  osc.connect(filter); filter.connect(gain); gain.connect(getBeatOutputNode());
-  osc.start(time); osc.stop(time + dur + 0.02);
+  noise.connect(bp); bp.connect(lp); lp.connect(gain); gain.connect(getBeatOutputNode());
+  noise.start(time); noise.stop(time + dur + 0.01);
+}
+
+function synthHiHat(time, vol, isOpenAccent) {
+  var dur = isOpenAccent ? 0.11 : 0.045;
+  var len = Math.floor(audioCtx.sampleRate * dur), buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  var noise = audioCtx.createBufferSource(), bp = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
+  noise.buffer = buf;
+  bp.type = 'bandpass'; bp.frequency.setValueAtTime(7800, time); bp.Q.setValueAtTime(1.4, time);
+  gain.gain.setValueAtTime(vol * 0.34, time);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+  noise.connect(bp); bp.connect(gain); gain.connect(getBeatOutputNode());
+  noise.start(time); noise.stop(time + dur + 0.01);
+}
+
+function synthBassNote(time, freq, vol, dur) {
+  var osc1 = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator();
+  var filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
+  osc1.type = 'triangle'; osc1.frequency.setValueAtTime(freq, time);
+  osc2.type = 'sine'; osc2.frequency.setValueAtTime(freq * 0.5, time);
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(520, time);
+  filter.frequency.exponentialRampToValueAtTime(240, time + dur);
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(vol * 0.78, time + 0.014);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+  osc1.connect(filter); osc2.connect(filter);
+  filter.connect(gain); gain.connect(getBeatOutputNode());
+  osc1.start(time); osc2.start(time);
+  osc1.stop(time + dur + 0.02); osc2.stop(time + dur + 0.02);
 }
 
 function synthPluckNote(time, freq, vol, voiceType, dur) {
-  var osc = audioCtx.createOscillator(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
-  osc.type = (voiceType === 'guitar') ? 'sawtooth' : 'sine';
-  osc.frequency.setValueAtTime(freq, time);
-  filter.type = 'lowpass'; filter.frequency.setValueAtTime(voiceType === 'guitar' ? 1800 : 2400, time);
-  filter.frequency.exponentialRampToValueAtTime(400, time + dur);
+  var osc1 = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator();
+  var filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
+
+  if (voiceType === 'guitar') {
+    osc1.type = 'triangle'; osc1.frequency.setValueAtTime(freq, time);
+    osc2.type = 'sawtooth'; osc2.frequency.setValueAtTime(freq * 1.002, time);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1650, time);
+    filter.frequency.exponentialRampToValueAtTime(360, time + dur);
+  } else {
+    osc1.type = 'sine'; osc1.frequency.setValueAtTime(freq, time);
+    osc2.type = 'triangle'; osc2.frequency.setValueAtTime(freq * 2, time);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1900, time);
+    filter.frequency.exponentialRampToValueAtTime(480, time + dur);
+  }
+
+  var osc2Gain = audioCtx.createGain();
+  osc2Gain.gain.setValueAtTime(voiceType === 'guitar' ? 0.35 : 0.18, time);
+
   gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(vol * 0.25, time + 0.01);
+  gain.gain.linearRampToValueAtTime(vol * 0.28, time + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
-  osc.connect(filter); filter.connect(gain); gain.connect(getBeatOutputNode());
-  osc.start(time); osc.stop(time + dur + 0.02);
+
+  osc1.connect(filter);
+  osc2.connect(osc2Gain); osc2Gain.connect(filter);
+  filter.connect(gain); gain.connect(getBeatOutputNode());
+  osc1.start(time); osc2.start(time);
+  osc1.stop(time + dur + 0.02); osc2.stop(time + dur + 0.02);
 }
 
-function synthChord(time, rootFreq, isMinor, vol, voiceType, dur) {
-  var intervals = [0, isMinor ? 3 : 4, 7, 12];
+function synthChord(time, rootFreq, isMinor, vol, voiceType, dur, useJazz7) {
+  var intervals = useJazz7
+    ? [0, isMinor ? 3 : 4, 7, isMinor ? 10 : 11]
+    : [0, isMinor ? 3 : 4, 7, 12];
   intervals.forEach(function(semi, idx) {
-    var strumOffset = (voiceType === 'guitar') ? (idx * 0.012) : 0;
-    synthPluckNote(time + strumOffset, rootFreq * Math.pow(2, semi / 12), vol * 0.55, voiceType, dur);
+    var strumOffset = (voiceType === 'guitar') ? (idx * 0.015) : (idx * 0.004);
+    synthPluckNote(time + strumOffset, rootFreq * Math.pow(2, semi / 12), vol * 0.52, voiceType, dur);
   });
 }
-
 function saveCurrentBeatPreset() {
   var presetName = prompt("Enter a name for this groove preset:");
   if (!presetName || !presetName.trim()) return;
@@ -487,6 +577,7 @@ function loadBeatFromSongLines(rawLines) {
   });
   applyBeatSettingsState(cfg);
 }
+
 async function exportBeatPresetsToFile() {
   var names = Object.keys(savedBeatPresets);
   if (names.length === 0) {

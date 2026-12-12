@@ -498,13 +498,15 @@ function openDirectivesHelpModal() {
     '=== MUSIC PROMPTER COMPLETE DIRECTIVE & AI SPECIFICATION ===\n' +
     'When asked to create or format a song file, search the web for accurate lyrics, chords, tempo (BPM), time signature, key, and riffs, and output ONLY a plain-text song sheet adhering strictly to every rule below:\n\n' +
 
-    '1. PREAMBLE, SONG METADATA & TEMPO RULES (Must appear BEFORE the first {Para: ...} section)\n' +
+    '1. PREAMBLE, SONG METADATA, TEMPO & SCROLL RULES (Must appear BEFORE the first {Para: ...} section)\n' +
     '   {Title: Exact Song Title}\n' +
     '   {Subtitle: Artist, Band, or Performance Subtitle}\n' +
     '   {Key: Musical Key, e.g. Am, G, Em}\n' +
     '   {Capo: Capo 2}  (optional; omit if Capo 0)\n' +
     '   {Tempo: 120}  (global song BPM used as the default tempo)\n' +
     '   {Tempo: 68 | Style: Verse}  (optional reusable style tempo applied to any section with Style: Verse)\n' +
+    '   {Scroll: Smooth}  (optional global scroll mode: Smooth or Chord; defaults to toolbar setting)\n' +
+    '   {Scroll: Chord | Style: Chorus}  (optional reusable style scroll mode applied to any section with Style: Chorus)\n' +
     '   {Beat: 4/4}  (time signature: e.g., 4/4, 3/4, 6/8; defaults to 4/4)\n' +
     '   {Strum: D - D U - U D U}  (any directive containing "strum" or "pick" is toggled by Show Strum Info)\n' +
     '   {Pick: Thumb-3-2-1}  (optional fingerpicking pattern note)\n' +
@@ -524,9 +526,9 @@ function openDirectivesHelpModal() {
     '   {ChordPos: top}  (where song chord diagrams render: top, bottom, or none; default top)\n' +
     '   {ChordDef: D6/9, 2 0 0 2 0 0}  (or {Chord: Name, E A D G B e}; 6 fret values low-E to high-e, use x for muted string)\n\n' +
 
-    '3. SECTIONS, LOCAL TEMPO OVERRIDES, LYRICS & SPACING (Starts with first {Para: ...})\n' +
+    '3. SECTIONS, LOCAL TEMPO/SCROLL OVERRIDES, LYRICS & SPACING (Starts with first {Para: ...})\n' +
     '   - Wrap every section with {Para: Intro}, {Para: Verse 1}, {Para: Pre-Chorus}, {Para: Chorus 1}, {Para: Bridge}, {Para: Solo}, {Para: Outro}, etc.\n' +
-    '   - LOCAL & STYLE TEMPO OVERRIDES (Non-Sticky): Add | Tempo: 138 or | Style: Verse inside {Para: ...} (e.g., {Para: Chorus 1 | Tempo: 138} or {Para: V1 | Style: Verse}). Every new {Para: ...} automatically reverts to the global {Tempo: ...} unless explicitly overridden.\n' +
+    '   - LOCAL & STYLE TEMPO/SCROLL OVERRIDES (Non-Sticky): Add | Tempo: 138, | Scroll: Chord (or Smooth), or | Style: Verse inside {Para: ...} (e.g., {Para: Chorus 1 | Tempo: 138 | Scroll: Chord} or {Para: V1 | Style: Verse}). Every new {Para: ...} automatically reverts to global defaults unless explicitly overridden.\n' +
     '   - Place chords inline immediately before the syllable where the chord changes: [Am]Hello [G]world\n' +
     '   - Chord-only lines (intros/breaks) are supported: [Am] [G] [F] [E]\n' +
     '   - Default chord duration is 1 full measure. Add {n} or {1/2} after a chord for exact measure counts: [C]{2} [G]{1/2} [Am]{1/2}\n' +
@@ -561,6 +563,8 @@ function openDirectivesHelpModal() {
     '{Key: Em}\n' +
     '{Tempo: 122}\n' +
     '{Tempo: 116 | Style: Solo}\n' +
+    '{Scroll: Smooth | Style: Verse}\n' +
+    '{Scroll: Chord | Style: Chorus}\n' +
     '{Beat: 4/4}\n' +
     '{Strum: D - D U - U D U}\n' +
     '{ChordDef: D6/9, 2 0 0 2 0 0}\n' +
@@ -571,11 +575,11 @@ function openDirectivesHelpModal() {
     '{Para: Intro}\n' +
     '{TabPick: Intro Rhythm & Bass Riff | Speed: 1.0 | [Em] E-0 . E-0 B-0 G-0 . G-0 B-0 | [D6/9] D-0 . D-0 G-2 B-0 . B-2 G-2}\n' +
     '[Em] [D6/9] {Repeat: 2}\n' +
-    '{Para: Verse 1}\n' +
+    '{Para: Verse 1 | Style: Verse}\n' +
     'On the [Em]first part of the [D6/9]journey\n' +
     'I was [Em]looking at all the [D6/9]life\n' +
     '{Para: Guitar Solo | Style: Solo}\n' +
-    '{TabPick: High-e Solo | Speed: 2.0 | [Em] e-0 . e-0h2 . e-2 . e-2 . e-2/3 . e-3 . e-3 . e-3/5 . | [D6/9] e-5\2 . e-2 . e-2 . e-2/3 . e-3 . e-3 . e-3p0 . e-0 .}';
+    '{TabPick: High-e Solo | Speed: 2.0 | [Em] e-0 . e-0h2 . e-2 . e-2 . e-2/3 . e-3 . e-3 . e-3/5 . | [D6/9] e-5\\2 . e-2 . e-2 . e-2/3 . e-3 . e-3 . e-3p0 . e-0 .}';
 
   bodyEl.innerHTML =
     '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">' +

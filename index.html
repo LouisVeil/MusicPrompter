@@ -98,6 +98,7 @@
           <select id="rec-source-mode" class="beat-select" title="What gets recorded into the file">
             <option value="mix" selected>Mic + Backing</option>
             <option value="mic">Mic Only</option>
+            <option value="spotify">Spotify / Tab Audio</option>
           </select>
         </div>
 
@@ -139,15 +140,14 @@
   <!-- Performance Workspace Display Viewport -->
   <div id="main-canvas">
     <div id="control-panel">
-      <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" onclick="toggleSidebarView()" title="Hide Song List">◀</button>
-      <button class="panel-icon-btn" onclick="openSettingsModal()" title="Display Settings">⚙</button>
-      <button class="panel-icon-btn info-icon" onclick="openSongInfoModal()" title="Song Info">i</button>
-      <button class="panel-icon-btn" onclick="openSongChordsModal()" title="Active Song Chords">🎼</button>
-      <button class="panel-icon-btn" onclick="openAllChordsModal()" title="All Chords Reference">🎸</button>
-      <button class="panel-icon-btn" onclick="openDirectivesHelpModal()" title="Directives & Tab Syntax Guide">?</button>
-
-
-      <div style="border-left: 1px solid #444; height: 46px; margin: 0 6px;"></div>
+      <div class="panel-icon-group">
+        <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" onclick="toggleSidebarView()" title="Hide Song List">◀</button>
+        <button class="panel-icon-btn" onclick="openSettingsModal()" title="Display Settings">⚙</button>
+        <button class="panel-icon-btn info-icon" onclick="openSongInfoModal()" title="Song Info">i</button>
+        <button class="panel-icon-btn" onclick="openSongChordsModal()" title="Active Song Chords">🎼</button>
+        <button class="panel-icon-btn" onclick="openAllChordsModal()" title="All Chords Reference">🎸</button>
+        <button class="panel-icon-btn" onclick="openDirectivesHelpModal()" title="Directives & Tab Syntax Guide">?</button>
+      </div>
 
       <!-- SCROLL SECTION -->
       <div class="panel-section">
@@ -155,15 +155,16 @@
         <div class="panel-section-row">
           <button class="btn play" id="play-btn" onclick="toggleScroll()">▶ Play</button>
           <label style="color: #bbb;">Speed:</label>
-          <input type="number" id="scroll-speed" value="1" min="0.1" step="0.1">
-          <label style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer; color: #ffb74d;">
+          <input type="number" id="scroll-speed" value="1" min="0.1" step="0.1" style="width: 50px;">
+          <label style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer; color: #ffb74d; white-space: nowrap;">
             <input type="checkbox" id="auto-speed-toggle" onchange="toggleAutoSpeedState()"> Auto
+          </label>
+          <label style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer; color: #4fc3f7; white-space: nowrap;" title="Step chord-by-chord on beat counts and snap line-by-line">
+            <input type="checkbox" id="chord-step-toggle"> Chord Step
           </label>
           <button class="bpm-step-btn" onclick="syncCursorToViewport()" title="Sync App Position to Read Line">🎯 Sync</button>
         </div>
       </div>
-
-      <div style="border-left: 1px solid #444; height: 46px; margin: 0 6px;"></div>
 
       <!-- METRONOME SECTION -->
       <div class="panel-section">
@@ -178,17 +179,18 @@
           <span style="font-size: 11px; color: #888;">BPM</span>
           <button class="bpm-step-btn" onclick="applyTempoToCurrentSong()" title="Save BPM to Current Song">📌</button>
 
-          <div id="metro-visual" style="width: 22px; height: 22px; background: #333; border-radius: 4px; transition: background 0.05s ease;"></div>
-          <label style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer;">
+          <div id="metro-visual" style="width: 20px; height: 20px; background: #333; border-radius: 4px; transition: background 0.05s ease;"></div>
+          <label style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap;">
             <input type="checkbox" id="metro-audio-toggle"> 🔊 Sound
           </label>
         </div>
       </div>
 
-
-      <button class="btn" id="live-jam-top-btn" onclick="handleLiveJamTopClick()" title="Start or Show/Hide Live Video Call">📹 Live Jam</button>
-      <button class="btn" style="margin-left: auto;" onclick="adjustTextSize(1)">A+</button>
-      <button class="btn" onclick="adjustTextSize(-1)">A-</button>
+      <div class="panel-right-actions">
+        <button class="btn" id="live-jam-top-btn" onclick="handleLiveJamTopClick()" title="Start or Show/Hide Live Video Call">📹 Live Jam</button>
+        <button class="btn" onclick="adjustTextSize(1)">A+</button>
+        <button class="btn" onclick="adjustTextSize(-1)">A-</button>
+      </div>
 
       <!-- Fixed Reading Cursor (Your Eye Target) -->
       <div id="reading-cursor-line" style="top: 32%;">
@@ -478,6 +480,8 @@
   <script src="js/parser.js"></script>
   <script src="js/beats.js"></script>
   <script src="js/recorder.js"></script>
+  <script src="js/recorderspotify.js"></script>
+  <script src="js/chordstep.js"></script>
   <script src="js/playback.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/pdf.js"></script>

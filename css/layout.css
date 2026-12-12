@@ -801,3 +801,65 @@ input[type="number"] {
 #video-restore-pill:hover {
   background: #2e7d32;
 }
+/* Revamped Spacious Header Bar & Control Cards */
+#control-panel {
+  height: auto !important;
+  min-height: 70px;
+  padding: 8px 14px !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px !important;
+  box-sizing: border-box;
+}
+
+.panel-icon-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.panel-icon-group .panel-icon-btn {
+  width: 34px;
+  height: 34px;
+  font-size: 20px;
+}
+.panel-icon-group .panel-icon-btn.info-icon {
+  font-size: 18px;
+}
+
+.panel-section {
+  background: #202020;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 5px 10px 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.panel-section-title {
+  font-size: 10px !important;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #888;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.panel-section-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+
+.panel-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
